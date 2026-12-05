@@ -123,3 +123,6 @@ reader never sees an index that points at missing files. It refuses to publish a
 
 ## Specification
 `docs/SPEC.md` (and `SPEC.zh-CN.md`) is the full contract for users and maintainers. When you change URLs, parameters, errors, headers, the bucket layout, workflows or secrets, update both files together with the READMEs.
+
+## Root document
+`GET /` returns an OpenAPI document from `src/openapi.ts`, built from the constants in `src/layout.ts`. When you add a path, parameter or error, update `openapi.ts` and the tests as well.

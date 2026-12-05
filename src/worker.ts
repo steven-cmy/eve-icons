@@ -16,6 +16,7 @@ import {
   type TypeEntry,
   type Variant,
 } from './layout.ts';
+import { buildOpenApi } from './openapi.ts';
 import { cacheKeyFor, parseRoute, type IconRequest } from './route.ts';
 
 /** The subset of an R2 bucket the Worker needs; lets tests supply an in-memory store. */
@@ -155,7 +156,9 @@ export async function handle(request: Request, env: Env, ctx: Context, cache?: C
     case 'error':
       return text(route.status, route.message);
     case 'info':
-      return text(200, 'EVE item icons. Icons: /{typeID}_{size}.png (Old Style), /{new|bonus|clean}/{typeID}_{size}.png');
+      return new Response(JSON.stringify(buildOpenApi(url.origin)), {
+        headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }),
+      });
     case 'build': {
       const bytes = await getBytes(env.BUCKET, BUILD_KEY);
       if (!bytes) return text(404, 'No build information');

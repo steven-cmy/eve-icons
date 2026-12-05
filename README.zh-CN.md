@@ -16,6 +16,7 @@
 | `/{style}/{typeID}_{size}_bpo.png` | 该物品的蓝图原版外观 |
 | `/{style}/{typeID}_{size}_bpc.png` | 该物品的蓝图拷贝外观 |
 | `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean 底图加上你选择的角标 |
+| `/` 或 `/openapi.json` | 整个 API 的 OpenAPI 3 文档，给工具和脚本用 |
 | `/badges.json` | 所有可用的角标名称 |
 | `/types/{typeID}.json` | 该物品有哪些角标，以及是否是蓝图 |
 | `/build.json` | 文件对应的游戏版本号 |

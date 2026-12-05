@@ -81,7 +81,7 @@ const parseAdd = (value: string): string[] | string => {
 
 export function parseRoute(url: URL): Route {
   const path = url.pathname;
-  if (path === '/') return { kind: 'info' };
+  if (path === '/' || path === '/openapi.json') return { kind: 'info' };
   if (path === '/build.json') return { kind: 'build' };
   if (path === '/badges.json') return { kind: 'badges' };
 

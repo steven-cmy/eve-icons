@@ -219,3 +219,26 @@ describe('badge catalog', () => {
     expect(body.badges['meta-t2']).toBe('Tech II');
   });
 });
+
+describe('root description', () => {
+  const ctx = { waitUntil() {} } as never;
+  const get = (path: string) => handle(new Request(`https://x.test${path}`), { BUCKET: {} as never }, ctx);
+
+  it('returns an OpenAPI document built from the real constants', async () => {
+    for (const path of ['/', '/openapi.json']) {
+      const res = await get(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('application/json');
+      const doc = (await res.json()) as any;
+      expect(doc.openapi).toMatch(/^3\./);
+      expect(doc.servers[0].url).toBe('https://x.test');
+      expect(doc.paths['/{style}/{typeId}_{size}.png'].get.parameters[0].schema.enum).toEqual(['old', 'new', 'bonus', 'clean']);
+      expect(doc.paths['/{typeId}_{size}.png'].get.parameters[1].schema.enum).toEqual([32, 64, 128, 256]);
+      expect(Object.keys(doc['x-badges'])).toContain('meta-t2');
+    }
+  });
+
+  it('contains no contact address', async () => {
+    expect(await (await get('/')).text()).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
+  });
+});

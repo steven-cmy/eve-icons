@@ -117,7 +117,7 @@ Names are `meta-*`, `module-*` or `clone-*`. The live list is at `{base}/badges.
 
 | Path | Response |
 |---|---|
-| `/` | Plain-text hint. |
+| `/`, `/openapi.json` | The whole API as one OpenAPI 3 JSON document (paths, parameters, enums for styles, sizes and badges, error responses, links to this spec and the licence note). Built from the same constants the Worker uses, so it cannot drift from the code. Start here if you are a tool or an agent. `Cache-Control: public, max-age=3600`. |
 | `/build.json` | `{ "build": number, "generatedAt": ISO time, "types": { "<style>": count } }`: the game build the data was made from. |
 | `/badges.json` | `{ "badges": { "<name>": "<meaning>" } }` |
 | `/types/{typeID}.json` | `{ "typeId": number, "kind": "bp"\|"re"\|"rl"\|null, "blueprintCopy": boolean, "badges": string[] }`. `kind`: `bp` blueprint, `re` reaction formula, `rl` relic. `badges` are the item's own badges. `404` if the type is unknown. |
@@ -187,6 +187,7 @@ CCP servers ──► icon generator (vendor/) ──► scripts/sync.ts ──�
 | `src/route.ts` | URL parsing and validation; builds the cache key. |
 | `src/compose.ts` | Drawing with `@cf-wasm/photon`: badges, blueprint look, resizing. |
 | `src/worker.ts` | Request handling, storage reads, caching. |
+| `src/openapi.ts` | Builds the OpenAPI document served on `/` from `layout.ts` constants. Update it when you add paths or parameters. |
 | `scripts/` | `check-build.ts`, `sync.ts`, `index-builder.ts`, `store.ts`, `user-agent.ts`, `redact-logs.py`, `check-upstream.sh`. |
 | `vendor/turtletools/` | Unmodified copy of the upstream generator at a pinned commit (`VENDOR.md`). |
 | `assets/utility-list.txt` | CCP resources exported with the `clean` run (blueprint background and overlay). |

@@ -103,7 +103,7 @@
 
 | 路径 | 响应 |
 |---|---|
-| `/` | 纯文本提示。 |
+| `/`、`/openapi.json` | 整个 API 的 OpenAPI 3 JSON 文档（路径、参数、风格/尺寸/角标的枚举、错误响应、本规格说明和许可说明的链接）。由 Worker 自己使用的常量生成，不会和代码脱节。工具和智能体从这里开始即可。`Cache-Control: public, max-age=3600`。 |
 | `/build.json` | `{ "build": 数字, "generatedAt": ISO 时间, "types": { "<风格>": 数量 } }`：数据对应的游戏版本号。 |
 | `/badges.json` | `{ "badges": { "<名称>": "<含义>" } }` |
 | `/types/{typeID}.json` | `{ "typeId": 数字, "kind": "bp"\|"re"\|"rl"\|null, "blueprintCopy": 布尔, "badges": 字符串数组 }`。`kind`：`bp` 蓝图，`re` 反应配方，`rl` 遗物。`badges` 是物品自己的角标。类型不存在返回 `404`。 |
@@ -166,6 +166,7 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
 | `src/route.ts` | URL 解析和校验，生成缓存键。 |
 | `src/compose.ts` | 用 `@cf-wasm/photon` 绘制：角标、蓝图外观、缩放。 |
 | `src/worker.ts` | 请求处理、读存储、缓存。 |
+| `src/openapi.ts` | 用 `layout.ts` 的常量生成 `/` 返回的 OpenAPI 文档。新增路径或参数时要同步更新。 |
 | `scripts/` | `check-build.ts`、`sync.ts`、`index-builder.ts`、`store.ts`、`user-agent.ts`、`redact-logs.py`、`check-upstream.sh`。 |
 | `vendor/turtletools/` | 上游生成器在固定提交下的原样副本（见 `VENDOR.md`）。 |
 | `assets/utility-list.txt` | 随 `clean` 一起导出的 CCP 资源（蓝图底纹和覆盖层）。 |
