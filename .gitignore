@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+out/
+work/
+*.log
+vendor/turtletools/*/target/
+vendor/turtletools/*/cache/
+vendor/turtletools/*/icons/

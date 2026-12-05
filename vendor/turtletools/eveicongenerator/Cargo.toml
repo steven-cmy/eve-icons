@@ -1,0 +1,26 @@
+[package]
+name = "eveicongenerator"
+version = "2.0.0"
+edition = "2024"
+publish = false
+repository = "https://github.com/SentientTurtle/EVE-3rd-party-dev-tools"
+
+[features]
+default = []
+webp = ["dep:webp"]
+
+[dependencies]
+evesharedcache = { path = "../evesharedcache" }
+evestaticdata = { path = "../evestaticdata", features = ["sde", "sde"] }
+zip = "9.5.1"
+image = "0.25.10"
+image-blend = "0.1.7"
+clap = { version = "4.6.6", features = ["string"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+chrono = "0.4.45"
+# Intentionally not the RustCrypto one. We don't need all the additional cruft RustCrypto adds.
+md5 = "0.8.1"
+fs-err = "3.3.1"
+regex = "1.13.1"
+webp = { version = "0.3.1", optional = true }

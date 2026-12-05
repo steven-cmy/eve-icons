@@ -1,0 +1,8 @@
+name = "eve-icons"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+
+# Bind the R2 bucket that `npm run sync` fills. Set the real bucket name before deploying.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "eve-icons"

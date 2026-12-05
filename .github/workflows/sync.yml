@@ -1,0 +1,115 @@
+name: sync
+
+# Checks CCP's client build every hour. When it changed (or when run by hand with "force"),
+# builds the icon generator, generates the four styles from CCP's own servers and syncs
+# them to the R2 bucket.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Regenerate even if the build number did not change
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Sent to CCP's servers. Set the repository variable USER_AGENT to a string that identifies this
+  # project and a way to reach you.
+  USER_AGENT: ${{ vars.USER_AGENT || 'eve-icons (+https://github.com/steven-cmy)' }}
+  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+  R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+  GENERATOR_DIR: vendor/turtletools/eveicongenerator
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: check
+        run: node scripts/check-build.ts --target r2 ${{ inputs.force && '--force' || '' }}
+
+  generate:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ env.GENERATOR_DIR }}/target
+          key: cargo-${{ hashFiles('vendor/turtletools/**/Cargo.lock', 'vendor/turtletools/**/Cargo.toml', 'vendor/turtletools/**/*.rs') }}
+          restore-keys: cargo-
+      - name: Build generator
+        working-directory: ${{ env.GENERATOR_DIR }}
+        run: cargo build --release
+
+      # Files downloaded from CCP and icons built from them. A new build only fetches what changed.
+      - name: Cache CCP downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GENERATOR_DIR }}/cache
+          key: ccp-cache-${{ needs.check.outputs.build }}
+          restore-keys: ccp-cache-
+      - name: Cache generated icons
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GENERATOR_DIR }}/icons
+          key: icons-${{ needs.check.outputs.build }}
+          restore-keys: icons-
+
+      - name: Generate styles
+        working-directory: ${{ env.GENERATOR_DIR }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          gen() { # <style> <generator flags...>
+            style="$1"; shift
+            ./target/release/eveicongenerator -l "./log-$style.txt" --user_agent "$USER_AGENT" --no_purge "$@" \
+              multi --service_bundle "$GITHUB_WORKSPACE/out/$style.zip"
+          }
+          gen new
+          gen old --old_overlays
+          gen bonus --module_overlays --clone_overlays
+          gen clean --external_overlays
+
+      - name: Sync to R2
+        run: node scripts/sync.ts --bundles out --target r2 --build ${{ needs.check.outputs.build }}
+
+      - name: Generator logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generator-logs
+          path: ${{ env.GENERATOR_DIR }}/log-*.txt
+          if-no-files-found: ignore
+          retention-days: 7

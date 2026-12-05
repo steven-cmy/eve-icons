@@ -1,0 +1,28 @@
+{
+  "name": "eve-icons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "EVE Online item icon service: generated icon sets on Cloudflare R2, served and composited by a Worker",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check-build": "node --experimental-strip-types scripts/check-build.ts",
+    "sync": "node --experimental-strip-types scripts/sync.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@cf-wasm/photon": "^0.4.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  }
+}
