@@ -6,6 +6,8 @@ import {
   STYLES,
   STYLE_RECIPES,
   assetKey,
+  BADGE_CATALOG,
+  BADGE_LIST,
   badgeKey,
   blobKey,
   shardKey,
@@ -128,7 +130,7 @@ async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
   const names = [...own, ...req.add.filter((name) => !own.includes(name))];
   const available = await loadBadges(store, set, names);
   const unknown = req.add.find((name) => !available.has(name));
-  if (unknown) return text(400, `Unknown badge "${unknown}"`);
+  if (unknown) return text(400, `Unknown badge "${unknown}". Available: ${BADGE_LIST}`);
   const badges = names.flatMap((name) => available.get(name) ?? []);
 
   if (chosen.kind === 'stored' || req.variant === 'icon') return png(composeIcon(base, badges, req.size));
@@ -161,6 +163,10 @@ export async function handle(request: Request, env: Env, ctx: Context, cache?: C
         headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': 'public, max-age=300' }),
       });
     }
+    case 'badges':
+      return new Response(JSON.stringify({ badges: BADGE_CATALOG }), {
+        headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': CACHE_CONTROL }),
+      });
     case 'type': {
       const entry = await loadEntry(env.BUCKET, BASE_STYLE, route.typeId);
       if (!entry) return text(404, 'Unknown type');

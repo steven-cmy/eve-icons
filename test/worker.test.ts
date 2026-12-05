@@ -210,3 +210,12 @@ describe('other endpoints', () => {
     expect(store.reads).toEqual([]);
   });
 });
+
+describe('badge catalog', () => {
+  it('lists the available badges', async () => {
+    const res = await handle(new Request('https://x.test/badges.json'), { BUCKET: {} as never }, { waitUntil() {} } as never);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { badges: Record<string, string> };
+    expect(body.badges['meta-t2']).toBe('Tech II');
+  });
+});

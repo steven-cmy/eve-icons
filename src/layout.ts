@@ -87,3 +87,30 @@ const BADGE_NAME = /^(meta|module|clone)-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const isBadgeName = (name: string): boolean => BADGE_NAME.test(name);
 
 export const badgeFamily = (name: string): BadgeFamily => name.split('-')[0] as BadgeFamily;
+
+/** Badges shipped with the game. The Worker accepts any name that exists in storage; this list is for humans and error messages. */
+export const BADGE_CATALOG: Record<string, string> = {
+  'meta-t1': 'Tech I',
+  'meta-t2': 'Tech II',
+  'meta-t3': 'Tech III',
+  'meta-faction': 'Faction',
+  'meta-deadspace': 'Deadspace',
+  'meta-officer': 'Officer',
+  'meta-storyline': 'Storyline',
+  'meta-abyssal': 'Abyssal',
+  'meta-aberrant': 'Aberrant',
+  'meta-academy': 'Academy',
+  'meta-nes': 'New Eden Store',
+  'meta-timelimited': 'Time-limited',
+  'meta-structure-t1': 'Structure Tech I',
+  'meta-structure-t2': 'Structure Tech II',
+  'meta-structure-faction': 'Structure Faction',
+  'module-high': 'High slot',
+  'module-medium': 'Mid slot',
+  'module-low': 'Low slot',
+  'module-rig': 'Rig slot',
+  'module-subsystem': 'Subsystem slot',
+  'clone-alpha': 'Alpha clone',
+  'clone-omega': 'Omega clone',
+};
+export const BADGE_LIST = Object.keys(BADGE_CATALOG).join(', ');

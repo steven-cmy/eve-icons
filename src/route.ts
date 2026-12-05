@@ -5,6 +5,7 @@ import {
   DEFAULT_STYLE,
   SIZES,
   STYLES,
+  BADGE_LIST,
   isBadgeName,
   type BadgeSet,
   type Style,
@@ -32,6 +33,7 @@ export type Route =
   | { kind: 'type'; typeId: number }
   | { kind: 'info' }
   | { kind: 'build' }
+  | { kind: 'badges' }
   | { kind: 'error'; status: number; message: string };
 
 const ICON_PATH = /^\/(?:(old|new|bonus|clean)\/)?(\d{1,9})_(\d{1,4})(?:_(bpo|bpc))?\.png$/;
@@ -57,7 +59,7 @@ const parseOverlays = (value: string): { families: string[]; badges: string[] } 
     } else if (isBadgeName(token)) {
       if (!badges.includes(token)) badges.push(token);
     } else {
-      return `Unknown overlay "${token}"`;
+      return `Unknown overlay "${token}". Use meta, module, clone, or one of: ${BADGE_LIST}`;
     }
   }
   return { families, badges };
@@ -71,7 +73,7 @@ const parseAdd = (value: string): string[] | string => {
   for (const raw of tokens) {
     const token = raw.trim().toLowerCase();
     if (!token || token === 'none') continue;
-    if (!isBadgeName(token)) return `Unknown badge "${token}"`;
+    if (!isBadgeName(token)) return `Unknown badge "${token}". Available: ${BADGE_LIST}`;
     if (!add.includes(token)) add.push(token);
   }
   return add;
@@ -81,6 +83,7 @@ export function parseRoute(url: URL): Route {
   const path = url.pathname;
   if (path === '/') return { kind: 'info' };
   if (path === '/build.json') return { kind: 'build' };
+  if (path === '/badges.json') return { kind: 'badges' };
 
   const type = TYPE_PATH.exec(path);
   if (type) return { kind: 'type', typeId: Number(type[1]) };

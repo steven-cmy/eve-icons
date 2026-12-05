@@ -15,6 +15,7 @@ combinations and resize on request.
 | `/{style}/{typeID}_{size}_bpo.png` | The type with the blueprint original look |
 | `/{style}/{typeID}_{size}_bpc.png` | The type with the blueprint copy look |
 | `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean icon with the badges you choose |
+| `/badges.json` | All badge names you can use |
 | `/types/{typeID}.json` | Which badges a type has, and whether it is a blueprint |
 | `/build.json` | Game build the files were generated for |
 
@@ -46,7 +47,16 @@ most of the background, so the look is faint on them.
 - `badges` chooses the badge artwork: `old` (default) or `new`.
 
 Badge names are `meta-*`, `module-*` and `clone-*`; the corner follows the prefix (`meta` top left,
-`clone` top right, `module` bottom right). The full list is in the `badges/` folder of the bucket.
+`clone` top right, `module` bottom right). The list is also served at `/badges.json`.
+
+| Name | Meaning |
+|---|---|
+| `meta-t1`, `meta-t2`, `meta-t3` | Tech I, II, III |
+| `meta-faction`, `meta-deadspace`, `meta-officer`, `meta-storyline` | Faction, Deadspace, Officer, Storyline |
+| `meta-abyssal`, `meta-aberrant`, `meta-academy`, `meta-nes`, `meta-timelimited` | Abyssal, Aberrant, Academy, New Eden Store, time-limited |
+| `meta-structure-t1`, `meta-structure-t2`, `meta-structure-faction` | Structure tech tiers |
+| `module-high`, `module-medium`, `module-low`, `module-rig`, `module-subsystem` | Module slot |
+| `clone-alpha`, `clone-omega` | Alpha and Omega clone |
 
 Examples:
 

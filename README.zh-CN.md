@@ -14,6 +14,7 @@
 | `/{style}/{typeID}_{size}_bpo.png` | 该物品的蓝图原版外观 |
 | `/{style}/{typeID}_{size}_bpc.png` | 该物品的蓝图拷贝外观 |
 | `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean 底图加上你选择的角标 |
+| `/badges.json` | 所有可用的角标名称 |
 | `/types/{typeID}.json` | 该物品有哪些角标，以及是否是蓝图 |
 | `/build.json` | 文件对应的游戏版本号 |
 
@@ -44,7 +45,16 @@
 - `badges` 选择角标图案：`old`（默认）或 `new`。
 
 角标名是 `meta-*`、`module-*`、`clone-*`，位置由前缀决定（`meta` 左上、`clone` 右上、
-`module` 右下）。完整列表见存储桶里的 `badges/` 目录。
+`module` 右下）。完整列表也可从 `/badges.json` 获取。
+
+| 名称 | 含义 |
+|---|---|
+| `meta-t1`、`meta-t2`、`meta-t3` | 科技一、二、三级 |
+| `meta-faction`、`meta-deadspace`、`meta-officer`、`meta-storyline` | 势力、死亡空间、官员、剧情 |
+| `meta-abyssal`、`meta-aberrant`、`meta-academy`、`meta-nes`、`meta-timelimited` | 深渊、异变、学院、新伊甸商店、限时 |
+| `meta-structure-t1`、`meta-structure-t2`、`meta-structure-faction` | 建筑科技等级 |
+| `module-high`、`module-medium`、`module-low`、`module-rig`、`module-subsystem` | 模块槽位（高、中、低、改装件、子系统） |
+| `clone-alpha`、`clone-omega` | Alpha、Omega 克隆 |
 
 示例：
 
