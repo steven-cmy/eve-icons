@@ -88,10 +88,12 @@ To run the sync workflow, create an R2 bucket and an API token with read and wri
 then add these **secrets** to the repository:
 
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
-- `USER_AGENT`: sent to CCP's servers with every request. Follow the
-  [ESI guidelines](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents), for
-  example `eve-icons/0.1.0 (you@example.com; +https://github.com/<owner>/eve-icons)`. It holds a contact
-  address, so it is a secret: the workflow hides it in the logs and removes it from the kept log files.
+- `CONTACT_EMAIL`: your address, only the address. The workflow builds the User-Agent it sends to CCP's
+  servers from it, in the form the
+  [ESI guidelines](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents) ask for:
+  `eve-icons/<version> (<address>; +https://github.com/<owner>/eve-icons)`. The version is the one in
+  `package.json`, so change it there when you release. The address is a secret: the workflow hides it in
+  the logs and removes it from the kept log files. See `scripts/user-agent.ts`.
 
 The Worker is deployed by `.github/workflows/deploy.yml` whenever `src/` or `wrangler.toml` changes on
 `main`. It needs the secrets `CLOUDFLARE_API_TOKEN` (edit rights for Workers scripts and routes and for DNS

@@ -84,10 +84,12 @@ reader never sees an index that points at missing files. It refuses to publish a
 
 ## Secrets and the public repository
 
-- The repository is public. The `USER_AGENT` secret holds a contact address: never write it, or any
-  other personal address, into code, docs, tests or commit messages.
-- The generator prints its User-Agent to stdout and into its log files. The workflow masks the secret and its
-  address parts (`::add-mask::`) and runs `scripts/redact-logs.py` before the logs are uploaded. Keep both when
+- The repository is public. The `CONTACT_EMAIL` secret holds a contact address: never write it, or any
+  other personal address, into code, docs, tests or commit messages. Examples use `you@example.com`.
+- The User-Agent is assembled by `scripts/user-agent.ts` (version from `package.json`, address from the secret,
+  repository from `GITHUB_REPOSITORY`) and passed to the generator on the command line. Do not export it to later steps.
+- The generator prints its User-Agent to stdout and into its log files. The workflow masks the secret
+  (`::add-mask::`, and GitHub masks secret values itself) and runs `scripts/redact-logs.py` before the logs are uploaded. Keep both when
   editing `.github/workflows/sync.yml`, and give each secret only to the steps that need it (not to `npm ci` or
   `cargo build`, which run third-party code).
 

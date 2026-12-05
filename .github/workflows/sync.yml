@@ -43,13 +43,13 @@ jobs:
       - run: npm ci
       - name: Hide contact details
         env:
-          USER_AGENT: ${{ secrets.USER_AGENT }}
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
         run: |
-          test -n "$USER_AGENT" || { echo "Secret USER_AGENT is not set"; exit 1; }
-          printf '%s\n' "$USER_AGENT" | grep -oE '[[:alnum:]._%+-]+@[[:alnum:].-]+' | while read -r part; do echo "::add-mask::$part"; done
+          test -n "$CONTACT_EMAIL" || { echo "Secret CONTACT_EMAIL is not set"; exit 1; }
+          echo "::add-mask::$CONTACT_EMAIL"
       - id: check
         env:
-          USER_AGENT: ${{ secrets.USER_AGENT }}
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -71,9 +71,10 @@ jobs:
 
       - name: Hide contact details
         env:
-          USER_AGENT: ${{ secrets.USER_AGENT }}
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
         run: |
-          printf '%s\n' "$USER_AGENT" | grep -oE '[[:alnum:]._%+-]+@[[:alnum:].-]+' | while read -r part; do echo "::add-mask::$part"; done
+          test -n "$CONTACT_EMAIL" || { echo "Secret CONTACT_EMAIL is not set"; exit 1; }
+          echo "::add-mask::$CONTACT_EMAIL"
 
       - name: Cache Rust build
         uses: actions/cache@v4
@@ -106,8 +107,10 @@ jobs:
       - name: Generate styles
         working-directory: ${{ env.GENERATOR_DIR }}
         env:
-          USER_AGENT: ${{ secrets.USER_AGENT }}
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
         run: |
+          # eve-icons/<version from package.json> (<contact>; +<repository url>)
+          USER_AGENT="$(node "$GITHUB_WORKSPACE/scripts/user-agent.ts")"
           mkdir -p "$GITHUB_WORKSPACE/out"
           # gen <style> <generator flags...>; extra options for the "multi" command go in MULTI_ARGS
           gen() {
@@ -136,8 +139,10 @@ jobs:
         if: always()
         working-directory: ${{ env.GENERATOR_DIR }}
         env:
-          USER_AGENT: ${{ secrets.USER_AGENT }}
-        run: python3 "$GITHUB_WORKSPACE/scripts/redact-logs.py" log-*.txt
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
+        run: |
+          USER_AGENT="$(node "$GITHUB_WORKSPACE/scripts/user-agent.ts")" \
+            python3 "$GITHUB_WORKSPACE/scripts/redact-logs.py" log-*.txt
 
       - name: Generator logs
         if: always()

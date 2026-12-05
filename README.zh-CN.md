@@ -82,10 +82,11 @@ npm run dev     # 本地运行 Worker，需要 R2 绑定，见 wrangler.toml
 要运行同步工作流，先创建 R2 存储桶和对它有读写权限的 API 令牌，再在仓库里添加这些 **Secrets**：
 
 - `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET`
-- `USER_AGENT`：随每个请求发给 CCP 的服务器，格式参考
-  [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)，
-  例如 `eve-icons/0.1.0 (you@example.com; +https://github.com/<owner>/eve-icons)`。
-  里面有联系邮箱，所以放在 Secret 里：工作流会在日志里隐藏它，并在保留日志文件前把它删掉。
+- `CONTACT_EMAIL`：只填你的邮箱地址。工作流会用它拼出发给 CCP 服务器的 User-Agent，格式遵循
+  [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)：
+  `eve-icons/<版本号> (<邮箱>; +https://github.com/<owner>/eve-icons)`。版本号取自 `package.json`，
+  发布新版本时在那里修改即可。邮箱是 Secret：工作流会在日志里隐藏它，并在保留日志文件前把它删掉。
+  见 `scripts/user-agent.ts`。
 
 Worker 由 `.github/workflows/deploy.yml` 部署：`main` 上的 `src/` 或 `wrangler.toml` 一有变化就会触发。
 它需要 Secrets `CLOUDFLARE_API_TOKEN`（对 Workers 脚本、路由和该域名的 DNS 有编辑权限）和

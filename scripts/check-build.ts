@@ -8,6 +8,7 @@ import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { BUILD_KEY, type BuildInfo } from '../src/layout.ts';
 import { openStore, type Store } from './store.ts';
+import { userAgentFromEnvironment } from './user-agent.ts';
 
 const CLIENT_INFO_URL = 'https://binaries.eveonline.com/eveclient_TQ.json';
 
@@ -35,8 +36,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!target) {
     throw new Error('usage: check-build.ts --target r2|dir:<path> [--force]');
   }
-  const userAgent = process.env.USER_AGENT;
-  if (!userAgent) throw new Error('Set USER_AGENT to a string that identifies this project and a contact');
+  const userAgent = process.env.USER_AGENT || userAgentFromEnvironment();
 
   const build = await currentBuild(userAgent);
   const stored = await storedBuild(openStore(target));
