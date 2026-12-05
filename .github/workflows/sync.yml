@@ -35,7 +35,18 @@ jobs:
       build: ${{ steps.check.outputs.build }}
       changed: ${{ steps.check.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch this repository: it stores its history in the SHA-256 object format
+      # and the action starts from a SHA-1 repository. Fetch the commit directly instead.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git -c "http.extraheader=Authorization: basic $auth" fetch --quiet --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -62,7 +73,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch this repository: it stores its history in the SHA-256 object format
+      # and the action starts from a SHA-1 repository. Fetch the commit directly instead.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git -c "http.extraheader=Authorization: basic $auth" fetch --quiet --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 24

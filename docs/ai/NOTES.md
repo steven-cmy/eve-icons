@@ -82,6 +82,15 @@ reader never sees an index that points at missing files. It refuses to publish a
   128 px about 1.6 ms and 256 px about 5.6 ms. `wrangler dev` does not enforce the limit, so measure after
   deploying.
 
+## Git and CI
+
+- This repository's history uses the SHA-256 object format. A normal SHA-1 clone cannot push to it and
+  `actions/checkout` cannot fetch from it (it starts from a SHA-1 repository and fails with "couldn't find
+  remote ref"). Workflows check out with a small `git init --object-format=sha256` plus `git fetch` step; keep it.
+  To push, work in a clone made with `git init --object-format=sha256`.
+- If a secret has the same text as something in the logs (for example the bucket name `eve-icons`), GitHub shows
+  `***` in its place. That is harmless but can make logs look odd.
+
 ## Secrets and the public repository
 
 - The repository is public. The `CONTACT_EMAIL` secret holds a contact address: never write it, or any
