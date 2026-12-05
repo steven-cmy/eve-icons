@@ -249,7 +249,7 @@ the repository name as `***` in logs; this is harmless.
 
 ## 11. Limits and known issues
 
-- **Source size:** 64 px. 128 and 256 are enlarged. 512 is not offered.
+- **Source size:** 64 px. 128 and 256 are enlarged. CCP's image server offers 32, 64, 128, 256, 512 and 1024 (PNG); this service stops at 256 on purpose. Resizing takes about 18 ms at 512 and 83 ms at 1024 (measured in Node), far above the 10 ms CPU of the free Workers plan, so larger sizes would need the paid plan (30 s CPU). Adding them means extending `SIZES` in `src/layout.ts` and updating this file and the READMEs.
 - **CPU:** the free Workers plan allows 10 ms CPU per request. Measured in Node: drawing at 64 px about 0.2 ms,
   128 px about 1.6 ms, 256 px about 5.6 ms. Production requests for sizes 128 and 256, `_bpc`, and `add` were
   checked by hand after deployment and worked; the Cloudflare dashboard (Workers, `eve-icons`, Metrics) shows the real CPU time.
