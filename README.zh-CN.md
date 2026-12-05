@@ -5,6 +5,8 @@
 一个提供 EVE Online 物品图标的小服务。图标由 CCP 官方数据生成，存放在 Cloudflare R2，
 由 Cloudflare Worker 对外提供，并支持按需组合角标和缩放。
 
+完整规格说明：[docs/SPEC.zh-CN.md](docs/SPEC.zh-CN.md)
+
 ## URL
 
 | URL | 结果 |

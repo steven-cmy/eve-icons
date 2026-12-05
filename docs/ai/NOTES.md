@@ -120,3 +120,6 @@ reader never sees an index that points at missing files. It refuses to publish a
 
 ## Upstream check
 `.github/workflows/upstream-check.yml` (weekly + manual) runs `scripts/check-upstream.sh`: compares the pinned commit in `vendor/turtletools/VENDOR.md` with upstream, and opens or edits in place a single issue labelled `upstream-update` when the vendored directories changed; closes it once the pin is current. It never changes vendor files.
+
+## Specification
+`docs/SPEC.md` (and `SPEC.zh-CN.md`) is the full contract for users and maintainers. When you change URLs, parameters, errors, headers, the bucket layout, workflows or secrets, update both files together with the READMEs.

@@ -6,6 +6,8 @@ A small service that serves EVE Online item icons. Icons are generated from CCP'
 stored in a Cloudflare R2 bucket, and served by a Cloudflare Worker that can also draw badge
 combinations and resize on request.
 
+Full specification: [docs/SPEC.md](docs/SPEC.md)
+
 ## URLs
 
 | URL | Result |
