@@ -28,14 +28,33 @@ Read this before changing the repository. `README.md` is for human readers; keep
 
 ```
 blobs/{file}.png          content-addressed icons, shared by all styles (immutable)
-index/{style}/{n}.json    typeID -> { i: icon file, c?: blueprint-copy file, o?: badges (clean only) }, 512 ids per shard
+index/{style}/{n}.json    typeID -> { i: icon file, c?: blueprint-copy file, k?: bp|re|rl, o?: badges (clean only) }, 512 ids per shard
 badges/{old|new}/{name}.png
+assets/{bpo,bpo_overlay,bpc,bpc_overlay}.png   layers for the blueprint look
 meta/build.json           written last by the sync
 ```
 
 `scripts/sync.ts` uploads blobs first, then badges, then changed shards, then `meta/build.json`, so a
 reader never sees an index that points at missing files. It refuses to publish a style with fewer than
 20,000 types. Old blobs are never deleted.
+
+## Variants and badges
+
+- Two badge modes exist side by side and both must stay: `overlays` draws the badges that belong to the
+  type (families, or single names the type has), `add` draws named badges whatever the type is, in order,
+  after the type's own. Both only on `clean`. Presets are prebuilt files.
+- `k` marks types whose icon already has a special background: `bp` blueprint, `re` reaction formula (the
+  generator lists a `bp` icon for those too, so check reactions first), `rl` relic. `_bpo` is the stored icon for
+  `bp`/`re`; `_bpc` is the stored copy for `bp`. Other `k`/variant pairs return 404. Types without `k` get the
+  blueprint look drawn: background, icon, overlay added on top, then badges.
+- Drawing a preset style's blueprint look uses the style's badge recipe (`STYLE_RECIPES`): the type's own badges
+  of those families, from that style's artwork.
+- The blueprint look uses CCP's own `bpo`/`bpc` background and overlay images. They are exported by the
+  generator's utility export using `assets/utility-list.txt`, in the same run as the `clean` style.
+- `over` and `addWeighted` in `src/compose.ts` copy the arithmetic of the Rust `image` and `image-blend`
+  crates (single precision, truncation). Checked against a reference program built from the vendored
+  crates: 300 of 300 blueprint looks were identical. Keep them that way.
+- Items that have a 3D render have a `clean` icon that fills the whole square, so the blueprint look is faint on them.
 
 ## Facts about the generated data
 

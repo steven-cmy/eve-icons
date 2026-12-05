@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeIcon, resizeIcon, selectBadges } from '../src/compose.ts';
+import { addWeighted, composeBlueprint, composeIcon, over, resizeIcon, selectBadges, type Raster } from '../src/compose.ts';
 import { decode, pixelAt, solidPng } from './helpers.ts';
 
 describe('selectBadges', () => {
@@ -57,5 +57,82 @@ describe('resizeIcon', () => {
   it('resamples to other sizes', () => {
     const out = decode(resizeIcon(solidPng(64, 64, [1, 2, 3, 255]), 32));
     expect([out.width, out.height]).toEqual([32, 32]);
+  });
+});
+
+const raster = (w: number, h: number, rgba: [number, number, number, number]): Raster => {
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0; i < data.length; i += 4) data.set(rgba, i);
+  return { width: w, height: h, data };
+};
+
+describe('over', () => {
+  it('replaces with an opaque source and ignores a transparent one', () => {
+    const dst = raster(2, 2, [10, 20, 30, 255]);
+    over(dst, raster(1, 1, [200, 100, 50, 255]), 1, 1);
+    over(dst, raster(1, 1, [1, 2, 3, 0]), 0, 0);
+    expect([...dst.data.slice(0, 4)]).toEqual([10, 20, 30, 255]);
+    expect([...dst.data.slice(12, 16)]).toEqual([200, 100, 50, 255]);
+  });
+
+  it('blends a half-transparent source', () => {
+    const dst = raster(1, 1, [0, 0, 0, 255]);
+    over(dst, raster(1, 1, [255, 255, 255, 128]), 0, 0);
+    expect(dst.data[0]).toBeGreaterThanOrEqual(127);
+    expect(dst.data[0]).toBeLessThanOrEqual(128);
+    // single-precision arithmetic as in the reference tooling can leave the alpha one step short
+    expect(dst.data[3]).toBeGreaterThanOrEqual(254);
+  });
+
+  it('clips what falls outside the image', () => {
+    const dst = raster(2, 2, [0, 0, 0, 255]);
+    over(dst, raster(4, 4, [9, 9, 9, 255]), 1, 1);
+    expect([...dst.data.slice(0, 4)]).toEqual([0, 0, 0, 255]);
+    expect([...dst.data.slice(12, 16)]).toEqual([9, 9, 9, 255]);
+  });
+});
+
+describe('addWeighted', () => {
+  it('adds colour weighted by the overlay alpha and keeps the alpha of the image', () => {
+    const dst = raster(1, 1, [100, 100, 100, 200]);
+    addWeighted(dst, raster(1, 1, [50, 50, 50, 255]));
+    expect([...dst.data]).toEqual([150, 150, 150, 200]);
+    const half = raster(1, 1, [100, 100, 100, 200]);
+    addWeighted(half, raster(1, 1, [100, 100, 100, 0]));
+    expect([...half.data]).toEqual([100, 100, 100, 200]);
+  });
+
+  it('saturates at white', () => {
+    const dst = raster(1, 1, [200, 200, 200, 255]);
+    addWeighted(dst, raster(1, 1, [200, 200, 200, 255]));
+    expect([...dst.data.slice(0, 3)]).toEqual([255, 255, 255]);
+  });
+});
+
+describe('composeBlueprint', () => {
+  const layers = {
+    background: solidPng(64, 64, [0, 0, 100, 255]),
+    overlay: solidPng(64, 64, [10, 10, 10, 255]),
+  };
+  const transparent = solidPng(64, 64, [0, 0, 0, 0]);
+
+  it('draws background, icon and overlay in that order', () => {
+    const plain = decode(composeBlueprint(transparent, layers, [], 64));
+    expect(pixelAt(plain, 5, 5)).toEqual([10, 10, 110, 255]);
+    const withIcon = decode(composeBlueprint(solidPng(64, 64, [200, 0, 0, 255]), layers, [], 64));
+    expect(pixelAt(withIcon, 5, 5)).toEqual([210, 10, 10, 255]);
+  });
+
+  it('draws badges on top of the result', () => {
+    const out = decode(
+      composeBlueprint(transparent, layers, [{ name: 'meta-t2', png: solidPng(16, 16, [255, 0, 0, 255]) }], 64),
+    );
+    expect(pixelAt(out, 2, 2)).toEqual([255, 0, 0, 255]);
+    expect(pixelAt(out, 40, 40)).toEqual([10, 10, 110, 255]);
+  });
+
+  it('resamples to the requested size', () => {
+    const out = decode(composeBlueprint(transparent, layers, [], 128));
+    expect([out.width, out.height]).toEqual([128, 128]);
   });
 });

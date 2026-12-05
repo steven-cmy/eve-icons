@@ -1,0 +1,3 @@
+# Resources exported next to the icon sets: the layers that give an item the blueprint look.
+# `pattern=name` exports every resource matching the pattern under `name` (.png is appended).
+res:/ui/texture/icons/(bpo|bpc)(_overlay)?\.png=$1$2

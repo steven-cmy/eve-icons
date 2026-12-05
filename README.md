@@ -12,8 +12,9 @@ combinations and resize on request.
 |---|---|
 | `/{typeID}_{size}.png` | Icon in the default style (Old Style) |
 | `/{style}/{typeID}_{size}.png` | Icon in a given style |
-| `/{style}/{typeID}_{size}_bpc.png` | Blueprint copy icon |
-| `/clean/{typeID}_{size}.png?overlays=…&badges=…` | Clean icon with the badges you choose |
+| `/{style}/{typeID}_{size}_bpo.png` | The type with the blueprint original look |
+| `/{style}/{typeID}_{size}_bpc.png` | The type with the blueprint copy look |
+| `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean icon with the badges you choose |
 | `/types/{typeID}.json` | Which badges a type has, and whether it is a blueprint |
 | `/build.json` | Game build the files were generated for |
 
@@ -29,15 +30,29 @@ combinations and resize on request.
 **Sizes** are `32`, `64`, `128` and `256`. The source icons are 64 px, so 32 is a reduction and
 128 and 256 are enlargements. Other sizes return `400`.
 
-**Custom badges** work on the `clean` style only:
+**Blueprint looks.** For a blueprint, `_bpo` is the original (the same as the plain URL) and `_bpc`
+the copy. For any other item they draw the blueprint look around its icon: the blueprint background, the
+icon, then the blueprint overlay, plus the style's own badges. Reaction formulas have no copy, and relics
+have neither look. Icons that fill the whole square (ships and other items that have a 3D render) hide
+most of the background, so the look is faint on them.
 
-- `overlays` is a comma-separated list of badge families (`meta`, `module`, `clone`) or single
-  badges such as `meta-t2` or `clone-omega`. `none` draws nothing.
+**Custom badges** work on the `clean` style only, in two ways that can be combined:
+
+- `overlays` draws the badges **that belong to the item**. It is a comma-separated list of badge
+  families (`meta`, `module`, `clone`) or single badges such as `meta-t2`. A badge the item does not
+  have is skipped. `meta-t1` is drawn on items that have no other tech-tier badge. `none` draws nothing.
+- `add` draws the badges you name **whatever the item is**, in the order given, on top of the item's own.
+  Later badges cover earlier ones in the same corner. Example: `add=meta-t2,module-high,clone-omega`.
 - `badges` chooses the badge artwork: `old` (default) or `new`.
-- A badge is only drawn if the type has it. `meta-t1` is drawn on types that have no other
-  tech-tier badge.
 
-Example: `/clean/2048_128.png?overlays=meta,module&badges=new`
+Badge names are `meta-*`, `module-*` and `clone-*`; the corner follows the prefix (`meta` top left,
+`clone` top right, `module` bottom right). The full list is in the `badges/` folder of the bucket.
+
+Examples:
+
+- `/clean/2048_128.png?overlays=meta,module&badges=new`: the item's own badges, new artwork
+- `/clean/648_64.png?add=meta-faction,clone-omega`: badges chosen freely
+- `/clean/648_64_bpc.png?add=meta-t2`: any item as a blueprint copy with a chosen badge
 
 An icon that does not exist returns `404`. Responses allow cross-origin use and are cached for an
 hour.
@@ -49,8 +64,10 @@ CCP servers ──► icon generator (vendor/) ──► scripts/sync.ts ──�
                  runs in GitHub Actions
 ```
 
-- `.github/workflows/sync.yml` checks CCP's client build every hour. When it changed, it
-  generates the four styles and uploads only the files the bucket does not have yet.
+- `.github/workflows/sync.yml` runs after the daily downtime (11:30 UTC, with retries at 13:00 and 16:00
+  in case the new build is not published yet). It checks CCP's client build and, when it changed,
+  generates the four styles and uploads only the files the bucket does not have yet. You can also run
+  it by hand, with `force` to regenerate although the build number did not change.
 - The generator is [TurtleTools' `eveicongenerator`](https://github.com/SentientTurtle/EVE-TurtleTools),
   copied into `vendor/turtletools/` at a fixed commit (see `vendor/turtletools/VENDOR.md`). It
   reads CCP's resource server and the static data export directly.

@@ -27,6 +27,26 @@ export const BADGE_POSITION: Record<BadgeFamily, readonly [number, number]> = {
   clone: [48, 0],
 };
 
+/**
+ * Badges a preset style draws on every type, as the style's own badge artwork and families.
+ * `clean` draws none.
+ */
+export const STYLE_RECIPES: Record<Style, { set: BadgeSet; families: readonly BadgeFamily[] } | null> = {
+  old: { set: 'old', families: ['meta'] },
+  new: { set: 'new', families: ['meta'] },
+  bonus: { set: 'new', families: ['meta', 'module', 'clone'] },
+  clean: null,
+};
+
+export const VARIANTS = ['icon', 'bpo', 'bpc'] as const;
+/** `icon` is the type as it is; `bpo` and `bpc` show it with the original or copy blueprint look. */
+export type Variant = (typeof VARIANTS)[number];
+
+/** Layers used to draw the blueprint look on items that have none of their own. */
+export const BLUEPRINT_ASSETS = ['bpo', 'bpo_overlay', 'bpc', 'bpc_overlay'] as const;
+export type BlueprintAsset = (typeof BLUEPRINT_ASSETS)[number];
+export const assetKey = (name: BlueprintAsset): string => `assets/${name}.png`;
+
 /** typeIDs per index shard. */
 export const SHARD_SIZE = 512;
 
@@ -38,9 +58,14 @@ export const blobKey = (file: string): string => `blobs/${file}`;
 export const badgeKey = (set: BadgeSet, name: string): string => `badges/${set}/${name}.png`;
 
 /** One type in an index shard. */
+/** Types whose icon already has a special background: `bp` blueprint, `re` reaction formula, `rl` relic. */
+export type SpecialKind = 'bp' | 're' | 'rl';
+
 export interface TypeEntry {
   /** Icon file name under `blobs/`. */
   i: string;
+  /** Set when the icon already has a blueprint, reaction or relic background. */
+  k?: SpecialKind;
   /** Blueprint-copy icon file name, if the type is a blueprint. */
   c?: string;
   /** Badges that apply to the type (only present in the `clean` index). */

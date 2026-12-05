@@ -1,11 +1,15 @@
 name: sync
 
-# Checks CCP's client build every hour. When it changed (or when run by hand with "force"),
-# builds the icon generator, generates the four styles from CCP's own servers and syncs
-# them to the R2 bucket.
+# Runs after the daily downtime (11:00 UTC). It checks CCP's client build and, when it changed
+# (or when run by hand with "force"), builds the icon generator, generates the four styles from
+# CCP's own servers and syncs them to the R2 bucket. The later runs are retries for the case that the
+# new build or its resources were not published yet; they stop right after the check when the
+# build is already synced.
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '30 11 * * *'
+    - cron: '0 13 * * *'
+    - cron: '0 16 * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -92,15 +96,18 @@ jobs:
         working-directory: ${{ env.GENERATOR_DIR }}
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out"
-          gen() { # <style> <generator flags...>
+          # gen <style> <generator flags...>; extra options for the "multi" command go in MULTI_ARGS
+          gen() {
             style="$1"; shift
             ./target/release/eveicongenerator -l "./log-$style.txt" --user_agent "$USER_AGENT" --no_purge "$@" \
-              multi --service_bundle "$GITHUB_WORKSPACE/out/$style.zip"
+              multi --service_bundle "$GITHUB_WORKSPACE/out/$style.zip" $MULTI_ARGS
           }
           gen new
           gen old --old_overlays
           gen bonus --module_overlays --clone_overlays
-          gen clean --external_overlays
+          # The clean run also exports the blueprint artwork listed in assets/utility-list.txt.
+          MULTI_ARGS="--utility_icons $GITHUB_WORKSPACE/out/blueprint-assets.zip --utility_listfile $GITHUB_WORKSPACE/assets/utility-list.txt" \
+            gen clean --external_overlays
 
       - name: Sync to R2
         run: node scripts/sync.ts --bundles out --target r2 --build ${{ needs.check.outputs.build }}

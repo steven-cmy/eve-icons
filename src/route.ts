@@ -8,6 +8,7 @@ import {
   isBadgeName,
   type BadgeSet,
   type Style,
+  type Variant,
 } from './layout.ts';
 
 export interface IconRequest {
@@ -15,12 +16,14 @@ export interface IconRequest {
   style: Style;
   typeId: number;
   size: number;
-  /** Blueprint-copy variant. */
-  bpc: boolean;
-  /** Badge names to draw on the clean base icon; empty for a plain preset. */
-  badges: string[];
-  /** Badge families to draw (resolved against the type's badge list). */
+  /** `icon` as is, or the type drawn as a blueprint original (`bpo`) or copy (`bpc`). */
+  variant: Variant;
+  /** Badge families to draw: the type's own badges of these families. */
   families: string[];
+  /** Single badges to draw only if the type has them. */
+  badges: string[];
+  /** Badges to draw whatever the type is, in this order, after the type's own. */
+  add: string[];
   badgeSet: BadgeSet;
 }
 
@@ -31,19 +34,22 @@ export type Route =
   | { kind: 'build' }
   | { kind: 'error'; status: number; message: string };
 
-const ICON_PATH = /^\/(?:(old|new|bonus|clean)\/)?(\d{1,9})_(\d{1,4})(_bpc)?\.png$/;
+const ICON_PATH = /^\/(?:(old|new|bonus|clean)\/)?(\d{1,9})_(\d{1,4})(?:_(bpo|bpc))?\.png$/;
 const TYPE_PATH = /^\/types\/(\d{1,9})\.json$/;
+const MAX_TOKENS = 16;
 
 const error = (status: number, message: string): Route => ({ kind: 'error', status, message });
 
 /**
  * `overlays` is a comma-separated list of badge families (`meta`, `module`, `clone`) or single
- * badge names (`meta-t2`). `none` or empty means no badges.
+ * badge names (`meta-t2`). Only badges the type really has are drawn. `none` or empty means nothing.
  */
 const parseOverlays = (value: string): { families: string[]; badges: string[] } | string => {
   const families: string[] = [];
   const badges: string[] = [];
-  for (const raw of value.split(',')) {
+  const tokens = value.split(',');
+  if (tokens.length > MAX_TOKENS) return 'Too many overlays';
+  for (const raw of tokens) {
     const token = raw.trim().toLowerCase();
     if (!token || token === 'none') continue;
     if ((BADGE_FAMILIES as readonly string[]).includes(token)) {
@@ -55,6 +61,20 @@ const parseOverlays = (value: string): { families: string[]; badges: string[] } 
     }
   }
   return { families, badges };
+};
+
+/** `add` is a comma-separated list of single badge names, drawn in the order given. */
+const parseAdd = (value: string): string[] | string => {
+  const add: string[] = [];
+  const tokens = value.split(',');
+  if (tokens.length > MAX_TOKENS) return 'Too many badges';
+  for (const raw of tokens) {
+    const token = raw.trim().toLowerCase();
+    if (!token || token === 'none') continue;
+    if (!isBadgeName(token)) return `Unknown badge "${token}"`;
+    if (!add.includes(token)) add.push(token);
+  }
+  return add;
 };
 
 export function parseRoute(url: URL): Route {
@@ -71,6 +91,7 @@ export function parseRoute(url: URL): Route {
   const style = (match[1] as Style | undefined) ?? DEFAULT_STYLE;
   const typeId = Number(match[2]);
   const size = Number(match[3]);
+  const variant = (match[4] as Variant | undefined) ?? 'icon';
   if (typeId <= 0) return error(404, 'Not found');
   if (!(SIZES as readonly number[]).includes(size)) {
     return error(400, `Unsupported size ${size}. Supported sizes: ${SIZES.join(', ')}`);
@@ -78,14 +99,24 @@ export function parseRoute(url: URL): Route {
   if (!STYLES.includes(style)) return error(404, 'Not found');
 
   const overlays = url.searchParams.get('overlays');
+  const addParam = url.searchParams.get('add');
   const badgeParam = url.searchParams.get('badges');
   let families: string[] = [];
   let badges: string[] = [];
+  let add: string[] = [];
+
+  if ((overlays !== null || addParam !== null) && style !== BASE_STYLE) {
+    return error(400, `"overlays" and "add" are only supported on the ${BASE_STYLE} style`);
+  }
   if (overlays !== null) {
-    if (style !== BASE_STYLE) return error(400, `"overlays" is only supported on the ${BASE_STYLE} style`);
     const parsed = parseOverlays(overlays);
     if (typeof parsed === 'string') return error(400, parsed);
     ({ families, badges } = parsed);
+  }
+  if (addParam !== null) {
+    const parsed = parseAdd(addParam);
+    if (typeof parsed === 'string') return error(400, parsed);
+    add = parsed;
   }
 
   let badgeSet = DEFAULT_BADGE_SET;
@@ -94,13 +125,14 @@ export function parseRoute(url: URL): Route {
     badgeSet = badgeParam;
   }
 
-  return { kind: 'icon', style, typeId, size, bpc: Boolean(match[4]), badges, families, badgeSet };
+  return { kind: 'icon', style, typeId, size, variant, families, badges, add, badgeSet };
 }
 
-/** Stable cache key: parameters sorted and defaults dropped. */
+/** Stable cache key. The order of `add` matters because later badges are drawn over earlier ones. */
 export function cacheKeyFor(req: IconRequest, origin: string): string {
-  const path = `${origin}/${req.style}/${req.typeId}_${req.size}${req.bpc ? '_bpc' : ''}.png`;
-  if (!req.badges.length && !req.families.length) return path;
+  const suffix = req.variant === 'icon' ? '' : `_${req.variant}`;
+  const path = `${origin}/${req.style}/${req.typeId}_${req.size}${suffix}.png`;
+  if (!req.families.length && !req.badges.length && !req.add.length) return path;
   const overlays = [...req.families.slice().sort(), ...req.badges.slice().sort()].join(',');
-  return `${path}?overlays=${overlays}&badges=${req.badgeSet}`;
+  return `${path}?overlays=${overlays}&add=${req.add.join(',')}&badges=${req.badgeSet}`;
 }

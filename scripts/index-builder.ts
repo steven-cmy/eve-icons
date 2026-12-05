@@ -1,4 +1,4 @@
-import { blobKey, shardIndex, type Shard, type Style } from '../src/layout.ts';
+import { blobKey, shardIndex, type Shard, type SpecialKind, type Style } from '../src/layout.ts';
 
 /** `service_metadata.json` of a generated service bundle: typeID -> icon kind -> file name. */
 export type ServiceMetadata = Record<string, Partial<Record<'icon' | 'bp' | 'bpc' | 'reaction' | 'relic' | 'render', string>>>;
@@ -29,6 +29,9 @@ export function buildIndex(style: Style, meta: ServiceMetadata, overlays?: Overl
     const kinds = meta[String(id)];
     if (!kinds?.icon) continue;
     const entry: Shard[string] = { i: kinds.icon };
+    // Reactions also list a `bp` icon (the same image), so check for them first.
+    const special: SpecialKind | undefined = kinds.reaction ? 're' : kinds.relic ? 'rl' : kinds.bp ? 'bp' : undefined;
+    if (special) entry.k = special;
     blobs.set(blobKey(kinds.icon), kinds.icon);
     if (kinds.bpc) {
       entry.c = kinds.bpc;

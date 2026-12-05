@@ -11,8 +11,9 @@
 |---|---|
 | `/{typeID}_{size}.png` | 默认风格（Old Style）的图标 |
 | `/{style}/{typeID}_{size}.png` | 指定风格的图标 |
-| `/{style}/{typeID}_{size}_bpc.png` | 蓝图拷贝图标 |
-| `/clean/{typeID}_{size}.png?overlays=…&badges=…` | Clean 底图加上你选择的角标 |
+| `/{style}/{typeID}_{size}_bpo.png` | 该物品的蓝图原版外观 |
+| `/{style}/{typeID}_{size}_bpc.png` | 该物品的蓝图拷贝外观 |
+| `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean 底图加上你选择的角标 |
 | `/types/{typeID}.json` | 该物品有哪些角标，以及是否是蓝图 |
 | `/build.json` | 文件对应的游戏版本号 |
 
@@ -28,14 +29,28 @@
 **尺寸**为 `32`、`64`、`128`、`256`。原图是 64 像素，所以 32 是缩小，128 和 256 是放大。
 其他尺寸返回 `400`。
 
-**自定义角标**只支持 `clean` 风格：
+**蓝图外观**：对蓝图来说，`_bpo` 是原版（和不带后缀的地址相同），`_bpc` 是拷贝。
+对其他物品，它们会给图标套上蓝图外观：蓝图背景、物品图标、蓝图叠加层，再加上该风格自己的角标。
+反应公式没有拷贝，遗物两种外观都没有。铺满整个方块的图标（舰船等有 3D 渲染图的物品）会把背景
+几乎完全盖住，所以这类物品的蓝图外观很淡。
 
-- `overlays` 是用逗号分隔的角标类别（`meta`、`module`、`clone`）或单个角标，
-  例如 `meta-t2`、`clone-omega`。`none` 表示不画。
+**自定义角标**只支持 `clean` 风格，有两种方式，可以同时使用：
+
+- `overlays` 画**物品本来就有的**角标。值是用逗号分隔的角标类别（`meta`、`module`、`clone`）
+  或单个角标，例如 `meta-t2`。物品没有的角标会跳过。`meta-t1` 会画在没有其他科技等级角标的
+  物品上。`none` 表示不画。
+- `add` 画你指定的角标，**不管物品是什么**，按给定顺序画在物品自带角标之上。同一个角落里后画的会盖住先画的。
+  示例：`add=meta-t2,module-high,clone-omega`。
 - `badges` 选择角标图案：`old`（默认）或 `new`。
-- 只有物品本来就有的角标才会画。`meta-t1` 会画在没有其他科技等级角标的物品上。
 
-示例：`/clean/2048_128.png?overlays=meta,module&badges=new`
+角标名是 `meta-*`、`module-*`、`clone-*`，位置由前缀决定（`meta` 左上、`clone` 右上、
+`module` 右下）。完整列表见存储桶里的 `badges/` 目录。
+
+示例：
+
+- `/clean/2048_128.png?overlays=meta,module&badges=new`：物品自带的角标，新版图案
+- `/clean/648_64.png?add=meta-faction,clone-omega`：随意指定角标
+- `/clean/648_64_bpc.png?add=meta-t2`：把任意物品做成蓝图拷贝外观并加上指定角标
 
 图标不存在时返回 `404`。响应允许跨域使用，缓存一小时。
 
@@ -46,8 +61,9 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
                 在 GitHub Actions 中运行
 ```
 
-- `.github/workflows/sync.yml` 每小时检查一次 CCP 的客户端版本号。版本变了就生成四种风格，
-  并只上传存储里还没有的文件。
+- `.github/workflows/sync.yml` 在每天停机维护之后运行（UTC 11:30，13:00 和 16:00 各重试一次，
+  以防新版本还没发布）。它检查 CCP 的客户端版本号，版本变了就生成四种风格，并只上传存储里
+  还没有的文件。也可以手动运行，勾选 `force` 即使版本号没变也会重新生成。
 - 生成器是 [TurtleTools 的 `eveicongenerator`](https://github.com/SentientTurtle/EVE-TurtleTools)，
   固定在某个提交并复制到 `vendor/turtletools/`（见 `vendor/turtletools/VENDOR.md`）。
   它直接读取 CCP 的资源服务器和静态数据。

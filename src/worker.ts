@@ -1,14 +1,18 @@
-import { composeIcon, resizeIcon, selectBadges, type Badge } from './compose.ts';
+import { composeBlueprint, composeIcon, resizeIcon, selectBadges, type Badge } from './compose.ts';
 import {
   BASE_STYLE,
   BUILD_KEY,
   NATIVE_SIZE,
   STYLES,
+  STYLE_RECIPES,
+  assetKey,
   badgeKey,
   blobKey,
   shardKey,
+  type BadgeSet,
   type Shard,
   type TypeEntry,
+  type Variant,
 } from './layout.ts';
 import { cacheKeyFor, parseRoute, type IconRequest } from './route.ts';
 
@@ -66,31 +70,75 @@ async function loadEntry(store: ObjectStore, style: (typeof STYLES)[number], typ
   return cached.shard?.[String(typeId)] ?? null;
 }
 
-async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
-  const custom = req.badges.length > 0 || req.families.length > 0;
+type Plan = { kind: 'stored'; file: string } | { kind: 'synth' } | { kind: 'none' };
 
-  if (!custom) {
-    const entry = await loadEntry(env.BUCKET, req.style, req.typeId);
-    const file = req.bpc ? entry?.c : entry?.i;
-    if (!file) return text(404, 'No icon for this type');
-    const bytes = await getBytes(env.BUCKET, blobKey(file));
+/** Where the image for a variant comes from. `stored` is a ready-made file; `synth` is drawn from the plain icon. */
+function plan(entry: TypeEntry, variant: Variant): Plan {
+  switch (variant) {
+    case 'icon':
+      return { kind: 'stored', file: entry.i };
+    case 'bpo':
+      if (entry.k === 'bp' || entry.k === 're') return { kind: 'stored', file: entry.i };
+      return entry.k ? { kind: 'none' } : { kind: 'synth' };
+    case 'bpc':
+      if (entry.k === 'bp') return entry.c ? { kind: 'stored', file: entry.c } : { kind: 'none' };
+      return entry.k ? { kind: 'none' } : { kind: 'synth' };
+  }
+}
+
+async function loadBadges(store: ObjectStore, set: BadgeSet, names: string[]): Promise<Map<string, Badge>> {
+  const found = new Map<string, Badge>();
+  for (const name of names) {
+    const bytes = await getBytes(store, badgeKey(set, name));
+    if (bytes) found.set(name, { name, png: bytes });
+  }
+  return found;
+}
+
+async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
+  const store = env.BUCKET;
+  const custom = req.families.length > 0 || req.badges.length > 0 || req.add.length > 0;
+  const entry = await loadEntry(store, req.style, req.typeId);
+  if (!entry) return text(404, 'No icon for this type');
+  const chosen = plan(entry, req.variant);
+  if (chosen.kind === 'none') return text(404, 'No such variant for this type');
+
+  if (chosen.kind === 'stored' && !custom) {
+    const bytes = await getBytes(store, blobKey(chosen.file));
     if (!bytes) return text(404, 'No icon for this type');
-    return png(resizeIcon(bytes, req.size), req.size === NATIVE_SIZE ? file : undefined);
+    return png(resizeIcon(bytes, req.size), req.size === NATIVE_SIZE ? chosen.file : undefined);
   }
 
-  const entry = await loadEntry(env.BUCKET, BASE_STYLE, req.typeId);
-  const file = req.bpc ? entry?.c : entry?.i;
-  if (!entry || !file) return text(404, 'No icon for this type');
-  const base = await getBytes(env.BUCKET, blobKey(file));
+  // Everything else is drawn from the plain icon.
+  const clean = req.style === BASE_STYLE ? entry : await loadEntry(store, BASE_STYLE, req.typeId);
+  if (!clean) return text(404, 'No icon for this type');
+  const baseFile = chosen.kind === 'stored' && req.variant === 'bpc' ? clean.c : clean.i;
+  const base = baseFile ? await getBytes(store, blobKey(baseFile)) : null;
   if (!base) return text(404, 'No icon for this type');
 
-  const names = selectBadges(entry.o ?? [], req.families, req.badges);
-  const badges: Badge[] = [];
-  for (const name of names) {
-    const bytes = await getBytes(env.BUCKET, badgeKey(req.badgeSet, name));
-    if (bytes) badges.push({ name, png: bytes });
-  }
-  return png(composeIcon(base, badges, req.size));
+  // Which badges to draw, and from which artwork.
+  const recipe = STYLE_RECIPES[req.style];
+  const set = custom ? req.badgeSet : (recipe?.set ?? req.badgeSet);
+  const own = custom
+    ? selectBadges(clean.o ?? [], req.families, req.badges)
+    : recipe
+      ? selectBadges(clean.o ?? [], recipe.families, [])
+      : [];
+  const names = [...own, ...req.add.filter((name) => !own.includes(name))];
+  const available = await loadBadges(store, set, names);
+  const unknown = req.add.find((name) => !available.has(name));
+  if (unknown) return text(400, `Unknown badge "${unknown}"`);
+  const badges = names.flatMap((name) => available.get(name) ?? []);
+
+  if (chosen.kind === 'stored' || req.variant === 'icon') return png(composeIcon(base, badges, req.size));
+
+  const kind = req.variant;
+  const [background, overlay] = await Promise.all([
+    getBytes(store, assetKey(kind)),
+    getBytes(store, assetKey(`${kind}_overlay`)),
+  ]);
+  if (!background || !overlay) return text(503, 'Blueprint artwork is not available');
+  return png(composeBlueprint(base, { background, overlay }, badges, req.size));
 }
 
 export async function handle(request: Request, env: Env, ctx: Context, cache?: CacheLike): Promise<Response> {
@@ -115,7 +163,12 @@ export async function handle(request: Request, env: Env, ctx: Context, cache?: C
     case 'type': {
       const entry = await loadEntry(env.BUCKET, BASE_STYLE, route.typeId);
       if (!entry) return text(404, 'Unknown type');
-      const body = JSON.stringify({ typeId: route.typeId, blueprintCopy: Boolean(entry.c), badges: entry.o ?? [] });
+      const body = JSON.stringify({
+        typeId: route.typeId,
+        kind: entry.k ?? null,
+        blueprintCopy: Boolean(entry.c),
+        badges: entry.o ?? [],
+      });
       return new Response(body, {
         headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': CACHE_CONTROL }),
       });

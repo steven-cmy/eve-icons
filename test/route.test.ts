@@ -5,11 +5,14 @@ const parse = (path: string) => parseRoute(new URL(`https://icons.example${path}
 
 describe('parseRoute', () => {
   it('serves Old Style on the root path', () => {
-    expect(parse('/648_64.png')).toMatchObject({ kind: 'icon', style: 'old', typeId: 648, size: 64, bpc: false });
+    expect(parse('/648_64.png')).toMatchObject({ kind: 'icon', style: 'old', typeId: 648, size: 64, variant: 'icon' });
   });
 
-  it('reads style, blueprint copy and size from the path', () => {
-    expect(parse('/bonus/983_128_bpc.png')).toMatchObject({ style: 'bonus', typeId: 983, size: 128, bpc: true });
+  it('reads style, variant and size from the path', () => {
+    expect(parse('/bonus/983_128_bpc.png')).toMatchObject({ style: 'bonus', typeId: 983, size: 128, variant: 'bpc' });
+    expect(parse('/983_64_bpo.png')).toMatchObject({ style: 'old', variant: 'bpo' });
+    expect(parse('/983_64.png')).toMatchObject({ variant: 'icon' });
+    expect(parse('/983_64_bpx.png')).toMatchObject({ kind: 'error', status: 404 });
   });
 
   it('rejects unsupported sizes with a message that lists the supported ones', () => {
@@ -31,14 +34,37 @@ describe('parseRoute', () => {
     expect(route.badgeSet).toBe('new');
   });
 
+  it('parses free badges in the given order and removes repeats', () => {
+    const route = parse('/clean/648_64.png?add=module-high,meta-t2,module-high,clone-omega') as IconRequest;
+    expect(route.add).toEqual(['module-high', 'meta-t2', 'clone-omega']);
+    expect(route.families).toEqual([]);
+  });
+
+  it('keeps overlays (the type\'s own badges) and add (free badges) as separate lists', () => {
+    const route = parse('/clean/648_64.png?overlays=meta&add=clone-omega') as IconRequest;
+    expect(route.families).toEqual(['meta']);
+    expect(route.add).toEqual(['clone-omega']);
+  });
+
+  it('only accepts single badge names in add', () => {
+    expect(parse('/clean/648_64.png?add=meta')).toMatchObject({ kind: 'error', status: 400 });
+    expect(parse('/clean/648_64.png?add=../x')).toMatchObject({ kind: 'error', status: 400 });
+  });
+
+  it('limits the number of badges in one request', () => {
+    const many = Array.from({ length: 40 }, (_, i) => `meta-x${i}`).join(',');
+    expect(parse(`/clean/648_64.png?add=${many}`)).toMatchObject({ kind: 'error', status: 400 });
+  });
+
   it('treats overlays=none as no badges', () => {
     const route = parse('/clean/648_64.png?overlays=none') as IconRequest;
     expect(route.families).toEqual([]);
     expect(route.badges).toEqual([]);
   });
 
-  it('only allows overlays on the clean style', () => {
+  it('only allows overlays and add on the clean style', () => {
     expect(parse('/old/648_64.png?overlays=meta')).toMatchObject({ kind: 'error', status: 400 });
+    expect(parse('/old/648_64.png?add=meta-t2')).toMatchObject({ kind: 'error', status: 400 });
   });
 
   it('rejects names that are not badges, so they cannot be used to read other objects', () => {
@@ -59,6 +85,14 @@ describe('cacheKeyFor', () => {
     const a = parse('/clean/1_64.png?overlays=module,meta') as IconRequest;
     const b = parse('/clean/1_64.png?overlays=meta,module,meta') as IconRequest;
     expect(cacheKeyFor(a, 'https://h')).toBe(cacheKeyFor(b, 'https://h'));
+  });
+
+  it('depends on the order of free badges and on the variant', () => {
+    const a = parse('/clean/1_64.png?add=meta-t2,meta-t3') as IconRequest;
+    const b = parse('/clean/1_64.png?add=meta-t3,meta-t2') as IconRequest;
+    const c = parse('/clean/1_64_bpc.png?add=meta-t2,meta-t3') as IconRequest;
+    expect(cacheKeyFor(a, 'https://h')).not.toBe(cacheKeyFor(b, 'https://h'));
+    expect(cacheKeyFor(a, 'https://h')).not.toBe(cacheKeyFor(c, 'https://h'));
   });
 
   it('differs between badge sets', () => {

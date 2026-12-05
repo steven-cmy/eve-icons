@@ -3,15 +3,27 @@
  *
  *   node --experimental-strip-types scripts/sync.ts --bundles <dir> --target r2|dir:<path> --build <number>
  *
- * `<dir>` holds one `<style>.zip` per style (old, new, bonus, clean). Blobs are content-addressed,
+ * `<dir>` holds one `<style>.zip` per style (old, new, bonus, clean) and `blueprint-assets.zip` with
+ * the blueprint background and overlay images (bpo.png, bpo_overlay.png, bpc.png, bpc_overlay.png). Blobs are content-addressed,
  * so only files the store does not have yet are uploaded. Index shards go up after the blobs and
  * `meta/build.json` last, so readers never see an index that points at missing files.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { BUILD_KEY, SHARD_SIZE, STYLES, badgeKey, shardKey, type BadgeSet, type BuildInfo, type Style } from '../src/layout.ts';
+import {
+  BLUEPRINT_ASSETS,
+  BUILD_KEY,
+  SHARD_SIZE,
+  STYLES,
+  assetKey,
+  badgeKey,
+  shardKey,
+  type BadgeSet,
+  type BuildInfo,
+  type Style,
+} from '../src/layout.ts';
 import { buildIndex, type OverlayMetadata, type ServiceMetadata } from './index-builder.ts';
 import { md5, openStore, type Store } from './store.ts';
 
@@ -27,11 +39,10 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<v
   await Promise.all(workers);
 }
 
-function extract(zip: string, dir: string): void {
+function extract(zip: string, dir: string, skip: string[] = []): void {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  // Renders (jpg) are not served, so skip them.
-  execFileSync('unzip', ['-q', '-o', zip, '-x', '*.jpg', '-d', dir], { stdio: 'inherit' });
+  execFileSync('unzip', ['-q', '-o', zip, ...(skip.length ? ['-x', ...skip] : []), '-d', dir], { stdio: 'inherit' });
 }
 
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
@@ -43,7 +54,8 @@ export async function sync(options: { bundles: string; work: string; store: Stor
   const dirs = new Map<Style, string>();
   for (const style of STYLES) {
     const dir = path.join(work, style);
-    extract(path.join(bundles, `${style}.zip`), dir);
+    // Renders (jpg) are not served, so skip them.
+    extract(path.join(bundles, `${style}.zip`), dir, ['*.jpg']);
     dirs.set(style, dir);
 
     const meta = readJson<ServiceMetadata>(path.join(dir, 'service_metadata.json'));
@@ -87,6 +99,20 @@ export async function sync(options: { bundles: string; work: string; store: Stor
       if (existingBadges.get(key) !== md5(body)) {
         await store.put(key, body, { contentType: 'image/png', cacheControl: 'public, max-age=86400' });
       }
+    }
+  }
+
+  // 2b. Blueprint artwork used to give any item the blueprint look.
+  const assetsDir = path.join(work, 'assets');
+  extract(path.join(bundles, 'blueprint-assets.zip'), assetsDir);
+  const existingAssets = await store.list('assets/');
+  for (const name of BLUEPRINT_ASSETS) {
+    const file = path.join(assetsDir, `${name}.png`);
+    if (!existsSync(file)) throw new Error(`blueprint-assets.zip has no ${name}.png`);
+    const body = readFileSync(file);
+    const key = assetKey(name);
+    if (existingAssets.get(key) !== md5(body)) {
+      await store.put(key, body, { contentType: 'image/png', cacheControl: 'public, max-age=86400' });
     }
   }
 
