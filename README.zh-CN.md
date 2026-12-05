@@ -52,7 +52,7 @@
 - `/clean/648_64.png?add=meta-faction,clone-omega`：随意指定角标
 - `/clean/648_64_bpc.png?add=meta-t2`：把任意物品做成蓝图拷贝外观并加上指定角标
 
-图标不存在时返回 `404`。响应允许跨域使用，缓存一小时。
+图标不存在时返回 `404`。响应允许跨域使用，浏览器可缓存一天。
 
 ## 工作方式
 
@@ -79,18 +79,25 @@ npm test
 npm run dev     # 本地运行 Worker，需要 R2 绑定，见 wrangler.toml
 ```
 
-要运行同步工作流，先创建 R2 存储桶和对它有编辑权限的 API 令牌，再在仓库里添加：
+要运行同步工作流，先创建 R2 存储桶和对它有读写权限的 API 令牌，再在仓库里添加这些 **Secrets**：
 
-- Secrets：`R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET`
-- 变量 `USER_AGENT`：写明项目名称和联系方式，会随请求发给 CCP 的服务器。
+- `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET`
+- `USER_AGENT`：随每个请求发给 CCP 的服务器，格式参考
+  [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)，
+  例如 `eve-icons/0.1.0 (you@example.com; +https://github.com/<owner>/eve-icons)`。
+  里面有联系邮箱，所以放在 Secret 里：工作流会在日志里隐藏它，并在保留日志文件前把它删掉。
 
-在 `wrangler.toml` 里填好 `bucket_name`，用 `npx wrangler deploy` 部署。
+Worker 由 `.github/workflows/deploy.yml` 部署：`main` 上的 `src/` 或 `wrangler.toml` 一有变化就会触发。
+它需要 Secrets `CLOUDFLARE_API_TOKEN`（对 Workers 脚本、路由和该域名的 DNS 有编辑权限）和
+`CLOUDFLARE_ACCOUNT_ID`。存储桶和域名在 `wrangler.toml` 里设置，域名必须托管在 Cloudflare。
+也可以手动执行 `npx wrangler deploy`。
 
 不想用 R2 时可以同步到本地目录：
 `npm run sync -- --bundles <含 old.zip new.zip bonus.zip clean.zip 的目录> --target dir:./store --build 1`
 
 ## 版权
 
-EVE Online 及其标志是 CCP hf. 的注册商标，保留所有权利。图标是 CCP 的资产，
-依据 [EVE Online 开发者许可协议](https://developers.eveonline.com/license-agreement)使用。
-生成器来自 SentientTurtle，许可条款见 `vendor/turtletools/LICENSE.md`。
+本仓库的代码使用 MIT 许可证（`LICENSE`），`vendor/` 除外，它保留自己的许可证。
+EVE Online 及其标志是 CCP hf. 的注册商标，保留所有权利。图标是 CCP 的资产，依据
+[EVE Online 开发者许可协议](https://developers.eveonline.com/license-agreement)使用，该协议只允许
+非商业用途：不要对基于本项目的服务收费。完整声明见 `NOTICE.md`。

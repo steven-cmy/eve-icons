@@ -34,7 +34,8 @@ export interface Context {
   waitUntil(promise: Promise<unknown>): void;
 }
 
-const CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
+// Icons only change with a game patch, so browsers may keep them for a day.
+const CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
 const SHARD_TTL_MS = 5 * 60 * 1000;
 const shardCache = new Map<string, { at: number; shard: Shard | null }>();
 

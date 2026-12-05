@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "EVE Online item icon service: generated icon sets on Cloudflare R2, served and composited by a Worker",
+  "license": "MIT",
   "engines": {
     "node": ">=22.6"
   },

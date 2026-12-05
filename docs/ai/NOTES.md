@@ -82,7 +82,27 @@ reader never sees an index that points at missing files. It refuses to publish a
   128 px about 1.6 ms and 256 px about 5.6 ms. `wrangler dev` does not enforce the limit, so measure after
   deploying.
 
+## Secrets and the public repository
+
+- The repository is public. The `USER_AGENT` secret holds a contact address: never write it, or any
+  other personal address, into code, docs, tests or commit messages.
+- The generator prints its User-Agent to stdout and into its log files. The workflow masks the secret and its
+  address parts (`::add-mask::`) and runs `scripts/redact-logs.py` before the logs are uploaded. Keep both when
+  editing `.github/workflows/sync.yml`, and give each secret only to the steps that need it (not to `npm ci` or
+  `cargo build`, which run third-party code).
+
+## Licensing
+
+- Our code is MIT (`LICENSE`). `vendor/turtletools/` keeps its own `LICENSE.md` (MIT plus the EVE license for some
+  files); `NOTICE.md` explains this and summarizes the EVE Developer License: non-commercial use only, no fees
+  for access, keep CCP's notices. Keep `NOTICE.md` in step with `vendor/turtletools/LICENSE.md` when updating.
+
+## Serving
+
+- The Worker is on a custom domain, so it runs for every request: Cache API only saves compute, not request
+  counts (the free plan allows 100,000 requests a day). Browsers may keep icons for a day.
+
 ## Open points
 
 - Output for 512 px and a redirect to the official image service for missing icons were left out on purpose.
-- Deployment of the Worker (domain, bucket, credentials) is not automated yet.
+

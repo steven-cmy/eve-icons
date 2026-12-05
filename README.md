@@ -54,8 +54,8 @@ Examples:
 - `/clean/648_64.png?add=meta-faction,clone-omega`: badges chosen freely
 - `/clean/648_64_bpc.png?add=meta-t2`: any item as a blueprint copy with a chosen badge
 
-An icon that does not exist returns `404`. Responses allow cross-origin use and are cached for an
-hour.
+An icon that does not exist returns `404`. Responses allow cross-origin use and may be cached by browsers for a
+day.
 
 ## How it works
 
@@ -84,22 +84,28 @@ npm test
 npm run dev     # local Worker; needs an R2 bucket binding, see wrangler.toml
 ```
 
-To run the sync workflow, create an R2 bucket and an API token with edit rights on it, then add
-to the repository:
+To run the sync workflow, create an R2 bucket and an API token with read and write rights on it,
+then add these **secrets** to the repository:
 
-- secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
-- variable `USER_AGENT`: a string that names this project and a way to contact you. It is sent
-  to CCP's servers.
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+- `USER_AGENT`: sent to CCP's servers with every request. Follow the
+  [ESI guidelines](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents), for
+  example `eve-icons/0.1.0 (you@example.com; +https://github.com/<owner>/eve-icons)`. It holds a contact
+  address, so it is a secret: the workflow hides it in the logs and removes it from the kept log files.
 
-Set `bucket_name` in `wrangler.toml` and deploy with `npx wrangler deploy`.
+The Worker is deployed by `.github/workflows/deploy.yml` whenever `src/` or `wrangler.toml` changes on
+`main`. It needs the secrets `CLOUDFLARE_API_TOKEN` (edit rights for Workers scripts and routes and for DNS
+on the zone) and `CLOUDFLARE_ACCOUNT_ID`. Set the bucket and the domain in `wrangler.toml`; the domain must be
+on Cloudflare. Or deploy by hand with `npx wrangler deploy`.
 
 To try the sync without R2, point it at a directory:
 `npm run sync -- --bundles <dir with old.zip new.zip bonus.zip clean.zip> --target dir:./store --build 1`
 
 ## Legal
 
+Code in this repository is MIT licensed (`LICENSE`), except `vendor/`, which keeps its own license.
 EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved
-worldwide. All other trademarks are the property of their respective owners. The icons are
-CCP's assets, used under the
-[EVE Online Developer License Agreement](https://developers.eveonline.com/license-agreement).
-The generator is by SentientTurtle; its license terms are in `vendor/turtletools/LICENSE.md`.
+worldwide. The icons are CCP's assets, used under the
+[EVE Online Developer License Agreement](https://developers.eveonline.com/license-agreement), which
+allows non-commercial use only: do not charge for access to a service built from this project.
+See `NOTICE.md` for the full notices.

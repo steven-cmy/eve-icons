@@ -25,13 +25,6 @@ permissions:
   contents: read
 
 env:
-  # Sent to CCP's servers. Set the repository variable USER_AGENT to a string that identifies this
-  # project and a way to reach you.
-  USER_AGENT: ${{ vars.USER_AGENT || 'eve-icons (+https://github.com/steven-cmy)' }}
-  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-  R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-  R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-  R2_BUCKET: ${{ secrets.R2_BUCKET }}
   GENERATOR_DIR: vendor/turtletools/eveicongenerator
 
 jobs:
@@ -48,7 +41,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Hide contact details
+        env:
+          USER_AGENT: ${{ secrets.USER_AGENT }}
+        run: |
+          test -n "$USER_AGENT" || { echo "Secret USER_AGENT is not set"; exit 1; }
+          printf '%s\n' "$USER_AGENT" | grep -oE '[[:alnum:]._%+-]+@[[:alnum:].-]+' | while read -r part; do echo "::add-mask::$part"; done
       - id: check
+        env:
+          USER_AGENT: ${{ secrets.USER_AGENT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: node scripts/check-build.ts --target r2 ${{ inputs.force && '--force' || '' }}
 
   generate:
@@ -63,6 +68,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+
+      - name: Hide contact details
+        env:
+          USER_AGENT: ${{ secrets.USER_AGENT }}
+        run: |
+          printf '%s\n' "$USER_AGENT" | grep -oE '[[:alnum:]._%+-]+@[[:alnum:].-]+' | while read -r part; do echo "::add-mask::$part"; done
 
       - name: Cache Rust build
         uses: actions/cache@v4
@@ -94,6 +105,8 @@ jobs:
 
       - name: Generate styles
         working-directory: ${{ env.GENERATOR_DIR }}
+        env:
+          USER_AGENT: ${{ secrets.USER_AGENT }}
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out"
           # gen <style> <generator flags...>; extra options for the "multi" command go in MULTI_ARGS
@@ -110,7 +123,21 @@ jobs:
             gen clean --external_overlays
 
       - name: Sync to R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: node scripts/sync.ts --bundles out --target r2 --build ${{ needs.check.outputs.build }}
+
+      # The generator writes the User-Agent (with the contact address) into its log files, and the
+      # repository is public, so remove it before the logs are kept.
+      - name: Redact logs
+        if: always()
+        working-directory: ${{ env.GENERATOR_DIR }}
+        env:
+          USER_AGENT: ${{ secrets.USER_AGENT }}
+        run: python3 "$GITHUB_WORKSPACE/scripts/redact-logs.py" log-*.txt
 
       - name: Generator logs
         if: always()
