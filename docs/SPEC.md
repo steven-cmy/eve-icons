@@ -100,6 +100,19 @@ Examples:
 - `/clean/648_64.png?add=meta-faction,clone-omega`
 - `/clean/648_64_bpc.png?add=meta-t2`
 
+### 2.4.1 Standalone badges
+
+```
+{base}/badges/{badge}_{size}[?badges=old|new]
+```
+
+Returns one badge alone as a transparent PNG (`{base}/badges/meta-t2_64.png`, `{base}/badges/clone-omega_128.png?badges=new`).
+The canvas is the same square as an icon and the badge sits where it sits on an icon (`meta` top left,
+`clone` top right, `module` bottom right), so the image can be laid over an icon of the same size
+without any offset. Sizes are `32`, `64`, `128`, `256`; the badge artwork is 16×16 on a 64 px canvas, so
+other sizes are a resampled copy. Names are those in `/badges.json`; an unknown name returns `404`, an
+unsupported size or badge set `400`.
+
 ### 2.5 Badge names
 
 Names are `meta-*`, `module-*` or `clone-*`. The live list is at `{base}/badges.json`.

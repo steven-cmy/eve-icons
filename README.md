@@ -18,6 +18,7 @@ Full specification: [docs/SPEC.md](docs/SPEC.md)
 | `/{style}/{typeID}_{size}_bpc.png` | The type with the blueprint copy look |
 | `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean icon with the badges you choose |
 | `/` or `/openapi.json` | The whole API as an OpenAPI 3 document, for tools and scripts |
+| `/badges/{name}_{size}.png` | One badge alone, transparent, in its corner of the canvas |
 | `/badges.json` | All badge names you can use |
 | `/types/{typeID}.json` | Which badges a type has, and whether it is a blueprint |
 | `/build.json` | Game build the files were generated for |

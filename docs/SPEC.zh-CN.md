@@ -86,6 +86,14 @@
 - `/clean/648_64.png?add=meta-faction,clone-omega`
 - `/clean/648_64_bpc.png?add=meta-t2`
 
+### 2.4.1 单独的角标
+
+```
+{base}/badges/{badge}_{size}[?badges=old|new]
+```
+
+只返回一个角标的透明 PNG（`{base}/badges/meta-t2_64.png`、`{base}/badges/clone-omega_128.png?badges=new`）。画布与图标同样是正方形，角标位于它在图标上的位置（`meta` 左上、`clone` 右上、`module` 右下），因此可以不加任何偏移，直接叠在同尺寸的图标上。尺寸为 `32`、`64`、`128`、`256`；角标原图是 64 px 画布上的 16×16，其他尺寸为重采样结果。名字见 `/badges.json`；名字不存在返回 `404`，尺寸或角标集不支持返回 `400`。
+
 ### 2.5 角标名
 
 名字是 `meta-*`、`module-*` 或 `clone-*`。实时列表见 `{base}/badges.json`。

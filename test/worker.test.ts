@@ -239,6 +239,30 @@ describe('root description', () => {
   });
 
   it('contains no contact address', async () => {
-    expect(await (await get('/')).text()).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
+    expect(await (await run('/')).text()).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
+  });
+});
+
+describe('standalone badges', () => {
+  it('draws the badge alone in its corner on a transparent canvas', async () => {
+    const out = await image('/badges/meta-t2_64.png');
+    expect(out.width).toBe(64);
+    expect(pixelAt(out, 2, 2)).toEqual(red);
+    expect(pixelAt(out, 40, 40)).toEqual([0, 0, 0, 0]);
+    const clone = await image('/badges/clone-omega_64.png');
+    expect(pixelAt(clone, 60, 2)).toEqual(green);
+    expect(pixelAt(clone, 2, 2)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('scales and honours the badge set', async () => {
+    expect((await image('/badges/meta-t2_128.png')).width).toBe(128);
+    expect(pixelAt(await image('/badges/meta-t2_64.png?badges=new'), 2, 2)).toEqual(green);
+  });
+
+  it('rejects bad names, sizes and sets', async () => {
+    expect((await run('/badges/meta-nope_64.png')).status).toBe(404);
+    expect((await run('/badges/..%2Fx_64.png')).status).toBe(404);
+    expect((await run('/badges/meta-t2_100.png')).status).toBe(400);
+    expect((await run('/badges/meta-t2_64.png?badges=x')).status).toBe(400);
   });
 });

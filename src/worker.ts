@@ -1,4 +1,4 @@
-import { composeBlueprint, composeIcon, resizeIcon, selectBadges, type Badge } from './compose.ts';
+import { composeBadge, composeBlueprint, composeIcon, resizeIcon, selectBadges, type Badge } from './compose.ts';
 import {
   BASE_STYLE,
   BUILD_KEY,
@@ -17,7 +17,7 @@ import {
   type Variant,
 } from './layout.ts';
 import { buildOpenApi } from './openapi.ts';
-import { cacheKeyFor, parseRoute, type IconRequest } from './route.ts';
+import { badgeCacheKey, cacheKeyFor, parseRoute, type BadgeRequest, type IconRequest } from './route.ts';
 
 /** The subset of an R2 bucket the Worker needs; lets tests supply an in-memory store. */
 export interface ObjectStore {
@@ -97,6 +97,12 @@ async function loadBadges(store: ObjectStore, set: BadgeSet, names: string[]): P
     if (bytes) found.set(name, { name, png: bytes });
   }
   return found;
+}
+
+async function renderBadge(env: Env, req: BadgeRequest): Promise<Response> {
+  const bytes = await getBytes(env.BUCKET, badgeKey(req.badgeSet, req.name));
+  if (!bytes) return text(404, `Unknown badge "${req.name}". Available: ${BADGE_LIST}`);
+  return png(composeBadge({ name: req.name, png: bytes }, req.size));
 }
 
 async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
@@ -182,6 +188,14 @@ export async function handle(request: Request, env: Env, ctx: Context, cache?: C
       return new Response(body, {
         headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': CACHE_CONTROL }),
       });
+    }
+    case 'badge': {
+      const key = badgeCacheKey(route, url.origin);
+      const hit = await cache?.match(key);
+      if (hit) return hit;
+      const response = await renderBadge(env, route);
+      if (response.status === 200 && cache) ctx.waitUntil(cache.put(key, response.clone()));
+      return response;
     }
     case 'icon': {
       const key = cacheKeyFor(route, url.origin);

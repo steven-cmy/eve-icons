@@ -123,6 +123,21 @@ export function buildOpenApi(origin: string): object {
         [style, typeId, size, variant],
         true,
       ),
+      '/badges/{badge}_{size}.png': {
+        get: {
+          summary: 'A badge on its own: transparent 64x64 canvas with the badge in its corner, resized to the size',
+          parameters: [
+            { name: 'badge', in: 'path', required: true, schema: { type: 'string', enum: Object.keys(BADGE_CATALOG) } },
+            size,
+            customParameters[2],
+          ],
+          responses: {
+            '200': png('The badge'),
+            '400': errorResponse('Unsupported size or badge set.'),
+            '404': errorResponse('Unknown badge name.'),
+          },
+        },
+      },
       '/types/{typeId}.json': {
         get: {
           summary: 'What kind of item a type is and which badges it has',

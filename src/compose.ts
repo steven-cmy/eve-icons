@@ -143,6 +143,16 @@ export function composeBlueprint(icon: Uint8Array, layers: BlueprintLayers, badg
   return encode(image, size);
 }
 
+/**
+ * A badge alone: a transparent 64x64 canvas with the badge at the corner where it sits on an icon,
+ * so it lines up when laid over an icon of any size.
+ */
+export function composeBadge(badge: Badge, size: number): Uint8Array {
+  const image: Raster = { width: NATIVE_SIZE, height: NATIVE_SIZE, data: new Uint8Array(NATIVE_SIZE * NATIVE_SIZE * 4) };
+  drawBadges(image, [badge]);
+  return encode(image, size);
+}
+
 /** Resamples a PNG to `size`; returns the input unchanged at the native size. */
 export function resizeIcon(png: Uint8Array, size: number): Uint8Array {
   if (size === NATIVE_SIZE) return png;
