@@ -126,6 +126,3 @@ reader never sees an index that points at missing files. It refuses to publish a
 
 ## Root document
 `GET /` returns an OpenAPI document from `src/openapi.ts`, built from the constants in `src/layout.ts`. When you add a path, parameter or error, update `openapi.ts` and the tests as well.
-
-## Sync polling
-`sync.yml` polls every 10 minutes from 11:10 to 13:00 UTC. `scripts/check-build.ts --once-per-day` ends a run early when `meta/build.json` has `newBuildAt` on today's UTC date; `scripts/sync.ts` sets `newBuildAt` only when the build number changes. Keep both in step when touching either.

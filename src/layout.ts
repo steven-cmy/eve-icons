@@ -79,8 +79,6 @@ export interface BuildInfo {
   /** CCP client build the files were generated for. */
   build: number;
   generatedAt: string;
-  /** When this build number first replaced the previous one. Unchanged by runs that regenerate the same build. */
-  newBuildAt?: string;
   /** Count of types per style. */
   types: Record<string, number>;
 }
