@@ -103,7 +103,7 @@ Examples:
 ### 2.4.1 Standalone badges
 
 ```
-{base}/badges/{badge}_{size}[?badges=old|new]
+{base}/badges/{badge}_{size}[?badges=old|new][&crop]
 ```
 
 Returns one badge alone as a transparent PNG (`{base}/badges/meta-t2_64.png`, `{base}/badges/clone-omega_128.png?badges=new`).
@@ -111,7 +111,10 @@ The canvas is the same square as an icon and the badge sits where it sits on an 
 `clone` top right, `module` bottom right), so the image can be laid over an icon of the same size
 without any offset. Sizes are `32`, `64`, `128`, `256`; the badge artwork is 16×16 on a 64 px canvas, so
 other sizes are a resampled copy. Names are those in `/badges.json`; an unknown name returns `404`, an
-unsupported size or badge set `400`.
+unsupported size, badge set or `crop` value `400`.
+
+Add `crop` (or `crop=1`) to get only the artwork, without the empty canvas: the badge is 16×16 at size `64`, 8×8 at
+`32`, 32×32 at `128` and 64×64 at `256`, i.e. scaled exactly as it would be on an icon of that size.
 
 ### 2.5 Badge names
 
@@ -148,14 +151,21 @@ Errors are plain text (`text/plain; charset=utf-8`), one line, with the status c
 
 ## 5. Caching and headers
 
-- Images and `/badges.json`, `/types/…`: `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`.
-  Icons only change with a game patch, so a day is a safe lifetime.
+- Images and `/badges.json`: `Cache-Control: public, max-age=604800, stale-while-revalidate=86400`.
+  Icons almost never change, so a week keeps most requests off the Worker. Trade-off: URLs carry no version,
+  so after a new build a browser or edge cache may show the old image for up to 7 days (plus up to a day while
+  it revalidates). There is deliberately no purge procedure, so nothing needs a token. A client that needs a
+  fresh image sooner can add a throwaway query parameter it controls, or revalidate (`Cache-Control: no-cache`).
+- `/types/…`: `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`.
+- `404` responses: `Cache-Control: public, max-age=300`, so a missing icon is not asked for again at once.
+  Other errors carry no cache header.
 - `/build.json`: `Cache-Control: public, max-age=300`.
 - Every response: `Access-Control-Allow-Origin: *`.
-- Stored 64 px presets carry `ETag: "<content hash>"`, the hash being the file name in storage.
+- Every image carries an `ETag`: for a stored 64 px preset the file name in storage, otherwise a hash of the drawn
+  bytes. `If-None-Match` with a matching tag returns `304` with no body.
 - The Worker keeps drawn images in the Cloudflare Cache API. The key is the normalized URL: `overlays` entries
   sorted, `add` entries in order (order matters), `badges` set. Equivalent requests share one entry.
-- After a game patch, URLs stay the same and browsers may serve the old image for up to a day. Use `/build.json`
+- After a game patch, URLs stay the same and browsers may serve the old image for up to a week. Use `/build.json`
   if a client needs to bust its own cache.
 
 ## 6. Integrating a frontend

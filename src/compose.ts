@@ -145,9 +145,14 @@ export function composeBlueprint(icon: Uint8Array, layers: BlueprintLayers, badg
 
 /**
  * A badge alone: a transparent 64x64 canvas with the badge at the corner where it sits on an icon,
- * so it lines up when laid over an icon of any size.
+ * so it lines up when laid over an icon of any size. With `crop` it is the artwork only, scaled like on an icon.
  */
-export function composeBadge(badge: Badge, size: number): Uint8Array {
+export function composeBadge(badge: Badge, size: number, crop = false): Uint8Array {
+  if (crop) {
+    // The artwork alone, at the scale it would have on an icon of `size`.
+    const art = decode(badge.png);
+    return encode(art, Math.max(1, Math.round((art.width * size) / NATIVE_SIZE)));
+  }
   const image: Raster = { width: NATIVE_SIZE, height: NATIVE_SIZE, data: new Uint8Array(NATIVE_SIZE * NATIVE_SIZE * 4) };
   drawBadges(image, [badge]);
   return encode(image, size);

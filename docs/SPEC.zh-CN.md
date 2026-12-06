@@ -89,10 +89,12 @@
 ### 2.4.1 单独的角标
 
 ```
-{base}/badges/{badge}_{size}[?badges=old|new]
+{base}/badges/{badge}_{size}[?badges=old|new][&crop]
 ```
 
-只返回一个角标的透明 PNG（`{base}/badges/meta-t2_64.png`、`{base}/badges/clone-omega_128.png?badges=new`）。画布与图标同样是正方形，角标位于它在图标上的位置（`meta` 左上、`clone` 右上、`module` 右下），因此可以不加任何偏移，直接叠在同尺寸的图标上。尺寸为 `32`、`64`、`128`、`256`；角标原图是 64 px 画布上的 16×16，其他尺寸为重采样结果。名字见 `/badges.json`；名字不存在返回 `404`，尺寸或角标集不支持返回 `400`。
+只返回一个角标的透明 PNG（`{base}/badges/meta-t2_64.png`、`{base}/badges/clone-omega_128.png?badges=new`）。画布与图标同样是正方形，角标位于它在图标上的位置（`meta` 左上、`clone` 右上、`module` 右下），因此可以不加任何偏移，直接叠在同尺寸的图标上。尺寸为 `32`、`64`、`128`、`256`；角标原图是 64 px 画布上的 16×16，其他尺寸为重采样结果。名字见 `/badges.json`；名字不存在返回 `404`，尺寸、角标集或 `crop` 取值不支持返回 `400`。
+
+加上 `crop`（或 `crop=1`）只返回角标本身，不带空白画布：`64` 时是 16×16，`32` 时 8×8，`128` 时 32×32，`256` 时 64×64，即与它在对应尺寸图标上的大小一致。
 
 ### 2.5 角标名
 
@@ -118,7 +120,7 @@
 
 ## 4. 错误
 
-错误是一行纯文本（`text/plain; charset=utf-8`），状态码如下，不带缓存头。
+错误是一行纯文本（`text/plain; charset=utf-8`），状态码如下。只有 `404` 带缓存头（5 分钟），见第 5 节。
 
 | 状态码 | 情况 |
 |---|---|
@@ -129,12 +131,14 @@
 
 ## 5. 缓存与响应头
 
-- 图片以及 `/badges.json`、`/types/…`：`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`。图标只会随游戏更新变化，缓存一天是安全的。
+- 图片以及 `/badges.json`：`Cache-Control: public, max-age=604800, stale-while-revalidate=86400`。图标几乎不变，缓存一周能让大多数请求不经过 Worker。代价：URL 不带版本号，新版本构建后，浏览器或边缘缓存最多会继续显示旧图 7 天（重新验证期间再加最多一天）。有意不提供清缓存流程，因此不需要任何令牌。客户端想更快看到新图，可以自己加一个无关的查询参数，或者用 `Cache-Control: no-cache` 重新验证。
+- `/types/…`：`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`。
+- `404` 响应：`Cache-Control: public, max-age=300`，避免对不存在的图标反复请求。其他错误不带缓存头。
 - `/build.json`：`Cache-Control: public, max-age=300`。
 - 所有响应：`Access-Control-Allow-Origin: *`。
-- 存好的 64 px 预设带 `ETag: "<内容哈希>"`，哈希就是存储里的文件名。
+- 每张图片都带 `ETag`：原样返回的 64 px 预设用存储里的文件名，其余用绘制结果的哈希。`If-None-Match` 匹配时返回没有正文的 `304`。
 - Worker 把现场绘制的图片放进 Cloudflare Cache API。缓存键是规范化后的 URL：`overlays` 各项排序，`add` 保持顺序（顺序有影响），再加 `badges` 套别。等价请求共用一条缓存。
-- 游戏更新后 URL 不变，浏览器最多一天内可能还显示旧图。客户端需要自己失效缓存时，可以读 `/build.json`。
+- 游戏更新后 URL 不变，浏览器最多一周内可能还显示旧图。客户端需要自己失效缓存时，可以读 `/build.json`。
 
 ## 6. 前端接入
 

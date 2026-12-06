@@ -33,6 +33,8 @@ export interface BadgeRequest {
   name: string;
   size: number;
   badgeSet: BadgeSet;
+  /** Only the badge artwork itself, without the empty rest of the canvas. */
+  crop: boolean;
 }
 
 export type Route =
@@ -113,7 +115,12 @@ export function parseRoute(url: URL): Route {
     }
     const set = parseBadgeSet(url.searchParams.get('badges'));
     if ('message' in set) return error(400, set.message);
-    return { kind: 'badge', name, size, badgeSet: set.set };
+    const cropParam = url.searchParams.get('crop');
+    if (cropParam !== null && !['', '1', 'true', '0', 'false'].includes(cropParam)) {
+      return error(400, `Unknown crop value "${cropParam}". Use crop, crop=1 or crop=0`);
+    }
+    const crop = cropParam !== null && cropParam !== '0' && cropParam !== 'false';
+    return { kind: 'badge', name, size, badgeSet: set.set, crop };
   }
 
   const match = ICON_PATH.exec(path);
@@ -167,4 +174,4 @@ export function cacheKeyFor(req: IconRequest, origin: string): string {
 }
 
 export const badgeCacheKey = (req: BadgeRequest, origin: string): string =>
-  `${origin}/badges/${req.name}_${req.size}.png?badges=${req.badgeSet}`;
+  `${origin}/badges/${req.name}_${req.size}.png?badges=${req.badgeSet}${req.crop ? '&crop=1' : ''}`;

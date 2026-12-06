@@ -12,7 +12,7 @@ import {
 
 const REPO = 'https://github.com/steven-cmy/eve-icons';
 const MAX_ENTRIES = 16;
-const CACHE = 'public, max-age=86400, stale-while-revalidate=604800';
+const CACHE = 'public, max-age=604800, stale-while-revalidate=86400';
 
 const errorResponse = (description: string) => ({
   description,
@@ -83,6 +83,7 @@ const customParameters = [
 
 const iconResponses = {
   '200': png('The icon'),
+  '304': { description: 'Not modified: If-None-Match matched the ETag.' },
   '400': errorResponse('Unsupported size, unknown badge, or overlays/add used on a style other than clean. The message lists valid values.'),
   '404': errorResponse('No such type, no icon, or the variant does not exist for this type.'),
   '503': errorResponse('Blueprint artwork is not in storage yet.'),
@@ -130,10 +131,18 @@ export function buildOpenApi(origin: string): object {
             { name: 'badge', in: 'path', required: true, schema: { type: 'string', enum: Object.keys(BADGE_CATALOG) } },
             size,
             customParameters[2],
+            {
+              name: 'crop',
+              in: 'query',
+              required: false,
+              schema: { type: 'boolean', default: false },
+              allowEmptyValue: true,
+              description: 'Return only the badge artwork (16x16 at size 64, scaled with the size) instead of the whole transparent canvas.',
+            },
           ],
           responses: {
             '200': png('The badge'),
-            '400': errorResponse('Unsupported size or badge set.'),
+            '400': errorResponse('Unsupported size, badge set or crop value.'),
             '404': errorResponse('Unknown badge name.'),
           },
         },
