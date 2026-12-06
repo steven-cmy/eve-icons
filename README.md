@@ -18,6 +18,7 @@ Full specification: [docs/SPEC.md](docs/SPEC.md)
 | `/{style}/{typeID}_{size}_bpc.png` | The type with the blueprint copy look |
 | `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean icon with the badges you choose |
 | `/` or `/openapi.json` | The whole API as an OpenAPI 3 document, for tools and scripts |
+| `/badges/{name}_{size}.png` | One badge alone, transparent, in its corner of the canvas |
 | `/badges.json` | All badge names you can use |
 | `/types/{typeID}.json` | Which badges a type has, and whether it is a blueprint |
 | `/build.json` | Game build the files were generated for |
@@ -77,8 +78,8 @@ CCP servers ──► icon generator (vendor/) ──► scripts/sync.ts ──�
                  runs in GitHub Actions
 ```
 
-- `.github/workflows/sync.yml` runs after the daily downtime (11:30 UTC, with retries at 13:00 and 16:00
-  in case the new build is not published yet). It checks CCP's client build and, when it changed,
+- `.github/workflows/sync.yml` runs after the daily downtime (every 10 minutes from 11:10 to 13:00 UTC, stopping
+  for the day once the new build is stored). It checks CCP's client build and, when it changed,
   generates the four styles and uploads only the files the bucket does not have yet. You can also run
   it by hand, with `force` to regenerate although the build number did not change.
 - The generator is [TurtleTools' `eveicongenerator`](https://github.com/SentientTurtle/EVE-TurtleTools),

@@ -17,6 +17,7 @@
 | `/{style}/{typeID}_{size}_bpc.png` | 该物品的蓝图拷贝外观 |
 | `/clean/{typeID}_{size}.png?overlays=…&add=…&badges=…` | Clean 底图加上你选择的角标 |
 | `/` 或 `/openapi.json` | 整个 API 的 OpenAPI 3 文档，给工具和脚本用 |
+| `/badges/{name}_{size}.png` | 单独的角标，透明背景，位于画布对应角落 |
 | `/badges.json` | 所有可用的角标名称 |
 | `/types/{typeID}.json` | 该物品有哪些角标，以及是否是蓝图 |
 | `/build.json` | 文件对应的游戏版本号 |
@@ -65,7 +66,7 @@
 - `/clean/648_64.png?add=meta-faction,clone-omega`：随意指定角标
 - `/clean/648_64_bpc.png?add=meta-t2`：把任意物品做成蓝图拷贝外观并加上指定角标
 
-图标不存在时返回 `404`。响应允许跨域使用，浏览器可缓存一天。
+图标不存在时返回 `404`。响应允许跨域使用，浏览器可缓存一周。
 
 ## 工作方式
 
@@ -74,8 +75,8 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
                 在 GitHub Actions 中运行
 ```
 
-- `.github/workflows/sync.yml` 在每天停机维护之后运行（UTC 11:30，13:00 和 16:00 各重试一次，
-  以防新版本还没发布）。它检查 CCP 的客户端版本号，版本变了就生成四种风格，并只上传存储里
+- `.github/workflows/sync.yml` 在每天停机维护之后运行（UTC 11:10 至 13:00 每 10 分钟一次，
+  当天新版本入库后就停止）。它检查 CCP 的客户端版本号，版本变了就生成四种风格，并只上传存储里
   还没有的文件。也可以手动运行，勾选 `force` 即使版本号没变也会重新生成。
 - 生成器是 [TurtleTools 的 `eveicongenerator`](https://github.com/SentientTurtle/EVE-TurtleTools)，
   固定在某个提交并复制到 `vendor/turtletools/`（见 `vendor/turtletools/VENDOR.md`）。

@@ -239,6 +239,88 @@ describe('root description', () => {
   });
 
   it('contains no contact address', async () => {
-    expect(await (await get('/')).text()).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
+    expect(await (await run('/')).text()).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
+  });
+});
+
+describe('standalone badges', () => {
+  it('draws the badge alone in its corner on a transparent canvas', async () => {
+    const out = await image('/badges/meta-t2_64.png');
+    expect(out.width).toBe(64);
+    expect(pixelAt(out, 2, 2)).toEqual(red);
+    expect(pixelAt(out, 40, 40)).toEqual([0, 0, 0, 0]);
+    const clone = await image('/badges/clone-omega_64.png');
+    expect(pixelAt(clone, 60, 2)).toEqual(green);
+    expect(pixelAt(clone, 2, 2)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('scales and honours the badge set', async () => {
+    expect((await image('/badges/meta-t2_128.png')).width).toBe(128);
+    expect(pixelAt(await image('/badges/meta-t2_64.png?badges=new'), 2, 2)).toEqual(green);
+  });
+
+  it('rejects bad names, sizes and sets', async () => {
+    expect((await run('/badges/meta-nope_64.png')).status).toBe(404);
+    expect((await run('/badges/..%2Fx_64.png')).status).toBe(404);
+    expect((await run('/badges/meta-t2_100.png')).status).toBe(400);
+    expect((await run('/badges/meta-t2_64.png?badges=x')).status).toBe(400);
+  });
+});
+
+describe('standalone badge crop', () => {
+  it('returns only the artwork, scaled like on an icon', async () => {
+    const out = await image('/badges/meta-t2_64.png?crop');
+    expect(out.width).toBe(16);
+    expect(pixelAt(out, 8, 8)).toEqual(red);
+    expect((await image('/badges/meta-t2_128.png?crop=1')).width).toBe(32);
+    expect((await image('/badges/meta-t2_64.png?crop=0')).width).toBe(64);
+    expect((await run('/badges/meta-t2_64.png?crop=x')).status).toBe(400);
+  });
+});
+
+describe('caching headers', () => {
+  it('lets 404 responses be cached for five minutes', async () => {
+    const response = await run('/999999_64.png');
+    expect(response.status).toBe(404);
+    expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+  });
+
+  it('keeps icons for a week', async () => {
+    expect((await run('/648_64.png')).headers.get('cache-control')).toContain('max-age=604800');
+  });
+
+  it('gives every image an ETag and answers If-None-Match with 304', async () => {
+    for (const path of ['/648_64.png', '/648_128.png', '/clean/648_64.png?add=meta-t2', '/badges/meta-t2_64.png']) {
+      const first = await run(path);
+      const etag = first.headers.get('etag');
+      expect(etag, path).toBeTruthy();
+      const again = await handle(
+        new Request(`https://icons.example${path}`, { headers: { 'if-none-match': etag! } }),
+        { BUCKET: memoryStore(files()) },
+        ctx,
+      );
+      expect(again.status, path).toBe(304);
+      expect(again.headers.get('etag')).toBe(etag);
+      const other = await handle(
+        new Request(`https://icons.example${path}`, { headers: { 'if-none-match': '"nope"' } }),
+        { BUCKET: memoryStore(files()) },
+        ctx,
+      );
+      expect(other.status, path).toBe(200);
+    }
+  });
+
+  it('answers conditional requests on cache hits too', async () => {
+    const store = new Map<string, Response>();
+    const cache: CacheLike = {
+      match: async (k) => store.get(k)?.clone(),
+      put: async (k, r) => void store.set(k, r),
+    };
+    const path = '/clean/648_64.png?add=meta-t2';
+    const first = await run(path, memoryStore(files()), cache);
+    store.set(`https://icons.example${path.replace('/clean/648_64.png?add=meta-t2', '/clean/648_64.png?overlays=&add=meta-t2&badges=old')}`, first.clone());
+    const etag = first.headers.get('etag')!;
+    const again = await handle(new Request(`https://icons.example${path}`, { headers: { 'if-none-match': etag } }), { BUCKET: memoryStore(files()) }, ctx, cache);
+    expect(again.status).toBe(304);
   });
 });

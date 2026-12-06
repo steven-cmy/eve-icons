@@ -100,6 +100,22 @@ Examples:
 - `/clean/648_64.png?add=meta-faction,clone-omega`
 - `/clean/648_64_bpc.png?add=meta-t2`
 
+### 2.4.1 Standalone badges
+
+```
+{base}/badges/{badge}_{size}[?badges=old|new][&crop]
+```
+
+Returns one badge alone as a transparent PNG (`{base}/badges/meta-t2_64.png`, `{base}/badges/clone-omega_128.png?badges=new`).
+The canvas is the same square as an icon and the badge sits where it sits on an icon (`meta` top left,
+`clone` top right, `module` bottom right), so the image can be laid over an icon of the same size
+without any offset. Sizes are `32`, `64`, `128`, `256`; the badge artwork is 16×16 on a 64 px canvas, so
+other sizes are a resampled copy. Names are those in `/badges.json`; an unknown name returns `404`, an
+unsupported size, badge set or `crop` value `400`.
+
+Add `crop` (or `crop=1`) to get only the artwork, without the empty canvas: the badge is 16×16 at size `64`, 8×8 at
+`32`, 32×32 at `128` and 64×64 at `256`, i.e. scaled exactly as it would be on an icon of that size.
+
 ### 2.5 Badge names
 
 Names are `meta-*`, `module-*` or `clone-*`. The live list is at `{base}/badges.json`.
@@ -135,14 +151,21 @@ Errors are plain text (`text/plain; charset=utf-8`), one line, with the status c
 
 ## 5. Caching and headers
 
-- Images and `/badges.json`, `/types/…`: `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`.
-  Icons only change with a game patch, so a day is a safe lifetime.
+- Images and `/badges.json`: `Cache-Control: public, max-age=604800, stale-while-revalidate=86400`.
+  Icons almost never change, so a week keeps most requests off the Worker. Trade-off: URLs carry no version,
+  so after a new build a browser or edge cache may show the old image for up to 7 days (plus up to a day while
+  it revalidates). There is deliberately no purge procedure, so nothing needs a token. A client that needs a
+  fresh image sooner can add a throwaway query parameter it controls, or revalidate (`Cache-Control: no-cache`).
+- `/types/…`: `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`.
+- `404` responses: `Cache-Control: public, max-age=300`, so a missing icon is not asked for again at once.
+  Other errors carry no cache header.
 - `/build.json`: `Cache-Control: public, max-age=300`.
 - Every response: `Access-Control-Allow-Origin: *`.
-- Stored 64 px presets carry `ETag: "<content hash>"`, the hash being the file name in storage.
+- Every image carries an `ETag`: for a stored 64 px preset the file name in storage, otherwise a hash of the drawn
+  bytes. `If-None-Match` with a matching tag returns `304` with no body.
 - The Worker keeps drawn images in the Cloudflare Cache API. The key is the normalized URL: `overlays` entries
   sorted, `add` entries in order (order matters), `badges` set. Equivalent requests share one entry.
-- After a game patch, URLs stay the same and browsers may serve the old image for up to a day. Use `/build.json`
+- After a game patch, URLs stay the same and browsers may serve the old image for up to a week. Use `/build.json`
   if a client needs to bust its own cache.
 
 ## 6. Integrating a frontend
@@ -220,11 +243,11 @@ sees an index that points at missing files. It refuses to publish a style with f
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | push, pull request | Type check and tests (no network, no credentials). |
-| `sync.yml` | daily 11:30, 13:00 and 16:00 UTC; manual (`force`) | `check` job: read CCP's client build (`eveclient_TQ.json`), compare with `meta/build.json`. If changed (or `force`), `generate` job: build the generator, run it for `new`, `old` (`--old_overlays`), `bonus` (`--module_overlays --clone_overlays`) and `clean` (`--external_overlays`, plus the blueprint export), then run `scripts/sync.ts`. A full run takes about 25 minutes; downloads of CCP data are cached between runs. |
+| `sync.yml` | every 10 minutes from 11:10 to 13:00 UTC; manual (`force`) | `check` job: read CCP's client build (`eveclient_TQ.json`), compare with `meta/build.json`. If changed (or `force`), `generate` job: build the generator, run it for `new`, `old` (`--old_overlays`), `bonus` (`--module_overlays --clone_overlays`) and `clean` (`--external_overlays`, plus the blueprint export), then run `scripts/sync.ts`. A full run takes about 25 minutes; downloads of CCP data are cached between runs. |
 | `deploy.yml` | push to `main` touching `src/**`, `wrangler.toml`, `package*.json`; manual | Type check, tests, `wrangler deploy`. |
 | `upstream-check.yml` | weekly (Monday 06:17 UTC); manual | Compares the pinned upstream commit in `vendor/turtletools/VENDOR.md` with upstream. If the vendored directories changed, opens one issue labelled `upstream-update`, or edits that issue in place if it is still open; closes it when the pin is current. Never changes vendor files. |
 
-The 11:30 UTC run is shortly after the daily downtime. The later runs cover a new build that was not published yet.
+The window starts ten minutes after the daily downtime (11:00 UTC). Each run first reads `meta/build.json`: if its `newBuildAt` is today (UTC), today's build is already stored and the run ends without contacting CCP. Otherwise it reads CCP's build and generates when it differs. The day therefore ends at the first successful sync of a new build. There is no reliable proof that CCP will not publish a build later that day, so a day without a new build simply ends when the window closes at 13:00; the next check is tomorrow at 11:10. A failed generation leaves the old build stored, so the next poll retries. GitHub may delay or skip scheduled runs, which is why there are 12 per day. `newBuildAt` is set only when the build number changes, so a manual `force` run does not end the day's polling.
 Requests to CCP use a User-Agent in the form `eve-icons/<version> (<contact>; +https://github.com/<owner>/eve-icons)`
 as the [ESI guidelines](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents) ask. The version comes from `package.json`.
 

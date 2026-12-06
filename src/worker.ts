@@ -1,4 +1,4 @@
-import { composeBlueprint, composeIcon, resizeIcon, selectBadges, type Badge } from './compose.ts';
+import { composeBadge, composeBlueprint, composeIcon, resizeIcon, selectBadges, type Badge } from './compose.ts';
 import {
   BASE_STYLE,
   BUILD_KEY,
@@ -17,7 +17,7 @@ import {
   type Variant,
 } from './layout.ts';
 import { buildOpenApi } from './openapi.ts';
-import { cacheKeyFor, parseRoute, type IconRequest } from './route.ts';
+import { badgeCacheKey, cacheKeyFor, parseRoute, type BadgeRequest, type IconRequest } from './route.ts';
 
 /** The subset of an R2 bucket the Worker needs; lets tests supply an in-memory store. */
 export interface ObjectStore {
@@ -37,8 +37,10 @@ export interface Context {
   waitUntil(promise: Promise<unknown>): void;
 }
 
-// Icons only change with a game patch, so browsers may keep them for a day.
-const CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
+// Icons only change with a game patch, so browsers may keep them for a long time.
+// URLs carry no version, so after a new build a browser may show the old image for up to a week.
+const CACHE_CONTROL = 'public, max-age=604800, stale-while-revalidate=86400';
+const NOT_FOUND_CACHE_CONTROL = 'public, max-age=300';
 const SHARD_TTL_MS = 5 * 60 * 1000;
 const shardCache = new Map<string, { at: number; shard: Shard | null }>();
 
@@ -46,16 +48,41 @@ const baseHeaders = (extra: Record<string, string> = {}): Headers =>
   new Headers({ 'access-control-allow-origin': '*', ...extra });
 
 const text = (status: number, message: string): Response =>
-  new Response(message + '\n', { status, headers: baseHeaders({ 'content-type': 'text/plain; charset=utf-8' }) });
+  new Response(message + '\n', {
+    status,
+    headers: baseHeaders({
+      'content-type': 'text/plain; charset=utf-8',
+      ...(status === 404 ? { 'cache-control': NOT_FOUND_CACHE_CONTROL } : {}),
+    }),
+  });
 
-const png = (bytes: Uint8Array, etag?: string): Response =>
+async function contentTag(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', bytes as BufferSource));
+  return Array.from(digest.slice(0, 10), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Every image has an ETag: the stored file name when it is served as is, otherwise a hash of the drawn bytes. */
+const png = async (bytes: Uint8Array, etag?: string): Promise<Response> =>
   new Response(bytes as BodyInit, {
     headers: baseHeaders({
       'content-type': 'image/png',
       'cache-control': CACHE_CONTROL,
-      ...(etag ? { etag: `"${etag}"` } : {}),
+      etag: `"${etag ?? (await contentTag(bytes))}"`,
     }),
   });
+
+/** Answers `If-None-Match` with 304 when the response carries a matching ETag. */
+function conditional(request: Request, response: Response): Response {
+  const etag = response.headers.get('etag');
+  const sent = request.headers.get('if-none-match');
+  if (response.status !== 200 || !etag || !sent) return response;
+  const matches = sent.trim() === '*' || sent.split(',').some((t) => t.trim().replace(/^W\//, '') === etag);
+  if (!matches) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('content-type');
+  headers.delete('content-length');
+  return new Response(null, { status: 304, headers });
+}
 
 async function getBytes(store: ObjectStore, key: string): Promise<Uint8Array | null> {
   const object = await store.get(key);
@@ -99,6 +126,12 @@ async function loadBadges(store: ObjectStore, set: BadgeSet, names: string[]): P
   return found;
 }
 
+async function renderBadge(env: Env, req: BadgeRequest): Promise<Response> {
+  const bytes = await getBytes(env.BUCKET, badgeKey(req.badgeSet, req.name));
+  if (!bytes) return text(404, `Unknown badge "${req.name}". Available: ${BADGE_LIST}`);
+  return png(composeBadge({ name: req.name, png: bytes }, req.size, req.crop));
+}
+
 async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
   const store = env.BUCKET;
   const custom = req.families.length > 0 || req.badges.length > 0 || req.add.length > 0;
@@ -110,7 +143,7 @@ async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
   if (chosen.kind === 'stored' && !custom) {
     const bytes = await getBytes(store, blobKey(chosen.file));
     if (!bytes) return text(404, 'No icon for this type');
-    return png(resizeIcon(bytes, req.size), req.size === NATIVE_SIZE ? chosen.file : undefined);
+    return png(resizeIcon(bytes, req.size), req.size === NATIVE_SIZE ? chosen.file : `${chosen.file}.${req.size}`);
   }
 
   // Everything else is drawn from the plain icon.
@@ -146,6 +179,10 @@ async function renderIcon(env: Env, req: IconRequest): Promise<Response> {
 }
 
 export async function handle(request: Request, env: Env, ctx: Context, cache?: CacheLike): Promise<Response> {
+  return conditional(request, await respond(request, env, ctx, cache));
+}
+
+async function respond(request: Request, env: Env, ctx: Context, cache?: CacheLike): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed\n', { status: 405, headers: baseHeaders({ allow: 'GET, HEAD' }) });
   }
@@ -180,8 +217,16 @@ export async function handle(request: Request, env: Env, ctx: Context, cache?: C
         badges: entry.o ?? [],
       });
       return new Response(body, {
-        headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': CACHE_CONTROL }),
+        headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' }),
       });
+    }
+    case 'badge': {
+      const key = badgeCacheKey(route, url.origin);
+      const hit = await cache?.match(key);
+      if (hit) return hit;
+      const response = await renderBadge(env, route);
+      if (response.status === 200 && cache) ctx.waitUntil(cache.put(key, response.clone()));
+      return response;
     }
     case 'icon': {
       const key = cacheKeyFor(route, url.origin);

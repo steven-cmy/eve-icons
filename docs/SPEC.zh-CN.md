@@ -86,6 +86,16 @@
 - `/clean/648_64.png?add=meta-faction,clone-omega`
 - `/clean/648_64_bpc.png?add=meta-t2`
 
+### 2.4.1 单独的角标
+
+```
+{base}/badges/{badge}_{size}[?badges=old|new][&crop]
+```
+
+只返回一个角标的透明 PNG（`{base}/badges/meta-t2_64.png`、`{base}/badges/clone-omega_128.png?badges=new`）。画布与图标同样是正方形，角标位于它在图标上的位置（`meta` 左上、`clone` 右上、`module` 右下），因此可以不加任何偏移，直接叠在同尺寸的图标上。尺寸为 `32`、`64`、`128`、`256`；角标原图是 64 px 画布上的 16×16，其他尺寸为重采样结果。名字见 `/badges.json`；名字不存在返回 `404`，尺寸、角标集或 `crop` 取值不支持返回 `400`。
+
+加上 `crop`（或 `crop=1`）只返回角标本身，不带空白画布：`64` 时是 16×16，`32` 时 8×8，`128` 时 32×32，`256` 时 64×64，即与它在对应尺寸图标上的大小一致。
+
 ### 2.5 角标名
 
 名字是 `meta-*`、`module-*` 或 `clone-*`。实时列表见 `{base}/badges.json`。
@@ -110,7 +120,7 @@
 
 ## 4. 错误
 
-错误是一行纯文本（`text/plain; charset=utf-8`），状态码如下，不带缓存头。
+错误是一行纯文本（`text/plain; charset=utf-8`），状态码如下。只有 `404` 带缓存头（5 分钟），见第 5 节。
 
 | 状态码 | 情况 |
 |---|---|
@@ -121,12 +131,14 @@
 
 ## 5. 缓存与响应头
 
-- 图片以及 `/badges.json`、`/types/…`：`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`。图标只会随游戏更新变化，缓存一天是安全的。
+- 图片以及 `/badges.json`：`Cache-Control: public, max-age=604800, stale-while-revalidate=86400`。图标几乎不变，缓存一周能让大多数请求不经过 Worker。代价：URL 不带版本号，新版本构建后，浏览器或边缘缓存最多会继续显示旧图 7 天（重新验证期间再加最多一天）。有意不提供清缓存流程，因此不需要任何令牌。客户端想更快看到新图，可以自己加一个无关的查询参数，或者用 `Cache-Control: no-cache` 重新验证。
+- `/types/…`：`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`。
+- `404` 响应：`Cache-Control: public, max-age=300`，避免对不存在的图标反复请求。其他错误不带缓存头。
 - `/build.json`：`Cache-Control: public, max-age=300`。
 - 所有响应：`Access-Control-Allow-Origin: *`。
-- 存好的 64 px 预设带 `ETag: "<内容哈希>"`，哈希就是存储里的文件名。
+- 每张图片都带 `ETag`：原样返回的 64 px 预设用存储里的文件名，其余用绘制结果的哈希。`If-None-Match` 匹配时返回没有正文的 `304`。
 - Worker 把现场绘制的图片放进 Cloudflare Cache API。缓存键是规范化后的 URL：`overlays` 各项排序，`add` 保持顺序（顺序有影响），再加 `badges` 套别。等价请求共用一条缓存。
-- 游戏更新后 URL 不变，浏览器最多一天内可能还显示旧图。客户端需要自己失效缓存时，可以读 `/build.json`。
+- 游戏更新后 URL 不变，浏览器最多一周内可能还显示旧图。客户端需要自己失效缓存时，可以读 `/build.json`。
 
 ## 6. 前端接入
 
@@ -193,11 +205,11 @@ meta/build.json                  { build, generatedAt, types: { 风格: 数量 }
 | 工作流 | 触发 | 作用 |
 |---|---|---|
 | `ci.yml` | push、pull request | 类型检查和测试（不需要网络和凭据）。 |
-| `sync.yml` | 每天 UTC 11:30、13:00、16:00；手动（`force`） | `check` 任务：读取 CCP 客户端版本（`eveclient_TQ.json`），与 `meta/build.json` 比较。有变化（或 `force`）则进入 `generate` 任务：编译生成器，依次生成 `new`、`old`（`--old_overlays`）、`bonus`（`--module_overlays --clone_overlays`）、`clean`（`--external_overlays`，并导出蓝图资源），再运行 `scripts/sync.ts`。完整一次约 25 分钟；CCP 下载的数据会在两次运行之间缓存。 |
+| `sync.yml` | UTC 11:10 至 13:00 每 10 分钟一次；手动（`force`） | `check` 任务：读取 CCP 客户端版本（`eveclient_TQ.json`），与 `meta/build.json` 比较。有变化（或 `force`）则进入 `generate` 任务：编译生成器，依次生成 `new`、`old`（`--old_overlays`）、`bonus`（`--module_overlays --clone_overlays`）、`clean`（`--external_overlays`，并导出蓝图资源），再运行 `scripts/sync.ts`。完整一次约 25 分钟；CCP 下载的数据会在两次运行之间缓存。 |
 | `deploy.yml` | push 到 `main` 且改动了 `src/**`、`wrangler.toml`、`package*.json`；手动 | 类型检查、测试、`wrangler deploy`。 |
 | `upstream-check.yml` | 每周一 UTC 06:17；手动 | 把 `vendor/turtletools/VENDOR.md` 里固定的上游提交与上游最新提交比较。vendor 的三个目录有改动时，建一个带 `upstream-update` 标签的 Issue；如果该 Issue 还开着就原地改正文；固定提交追上后自动关闭。不会修改 vendor 文件。 |
 
-11:30 UTC 的那次紧接每日停机维护之后，后面两次用来兜住新版本还没发布的情况。对 CCP 的请求使用 `eve-icons/<版本> (<联系方式>; +https://github.com/<owner>/eve-icons)` 形式的 User-Agent，符合 [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)。版本号取自 `package.json`。
+轮询窗口从停机维护（UTC 11:00）后 10 分钟开始。每次运行先读 `meta/build.json`：若其中 `newBuildAt` 是今天（UTC），说明今天的新版本已入库，直接结束，不再访问 CCP；否则读取 CCP 的版本号，不同就生成。因此一天以第一次成功同步新版本为终点。无法可靠证明 CCP 当天之后不会再发布新版本，所以没有新版本的日子就在 13:00 窗口结束时收尾，下一次检查是明天 11:10。生成失败时旧版本仍是已存状态，下一次轮询会重试。GitHub 的定时任务可能延迟或被跳过，所以每天安排 12 次。`newBuildAt` 只在版本号变化时更新，手动 `force` 不会提前结束当天的轮询。对 CCP 的请求使用 `eve-icons/<版本> (<联系方式>; +https://github.com/<owner>/eve-icons)` 形式的 User-Agent，符合 [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)。版本号取自 `package.json`。
 
 更新 vendor 的生成器：见 `vendor/turtletools/VENDOR.md`，之后用 `force` 手动跑一次 `sync`。
 

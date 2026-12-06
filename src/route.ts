@@ -28,8 +28,18 @@ export interface IconRequest {
   badgeSet: BadgeSet;
 }
 
+export interface BadgeRequest {
+  kind: 'badge';
+  name: string;
+  size: number;
+  badgeSet: BadgeSet;
+  /** Only the badge artwork itself, without the empty rest of the canvas. */
+  crop: boolean;
+}
+
 export type Route =
   | IconRequest
+  | BadgeRequest
   | { kind: 'type'; typeId: number }
   | { kind: 'info' }
   | { kind: 'build' }
@@ -37,6 +47,7 @@ export type Route =
   | { kind: 'error'; status: number; message: string };
 
 const ICON_PATH = /^\/(?:(old|new|bonus|clean)\/)?(\d{1,9})_(\d{1,4})(?:_(bpo|bpc))?\.png$/;
+const BADGE_PATH = /^\/badges\/([a-z0-9-]{1,40})_(\d{1,4})\.png$/;
 const TYPE_PATH = /^\/types\/(\d{1,9})\.json$/;
 const MAX_TOKENS = 16;
 
@@ -79,6 +90,12 @@ const parseAdd = (value: string): string[] | string => {
   return add;
 };
 
+const parseBadgeSet = (value: string | null): { set: BadgeSet } | { message: string } => {
+  if (value === null) return { set: DEFAULT_BADGE_SET };
+  if (value !== 'old' && value !== 'new') return { message: `Unknown badge set "${value}"` };
+  return { set: value };
+};
+
 export function parseRoute(url: URL): Route {
   const path = url.pathname;
   if (path === '/' || path === '/openapi.json') return { kind: 'info' };
@@ -87,6 +104,24 @@ export function parseRoute(url: URL): Route {
 
   const type = TYPE_PATH.exec(path);
   if (type) return { kind: 'type', typeId: Number(type[1]) };
+
+  const badge = BADGE_PATH.exec(path);
+  if (badge) {
+    const name = badge[1];
+    const size = Number(badge[2]);
+    if (!isBadgeName(name)) return error(404, `Unknown badge "${name}". Available: ${BADGE_LIST}`);
+    if (!(SIZES as readonly number[]).includes(size)) {
+      return error(400, `Unsupported size ${size}. Supported sizes: ${SIZES.join(', ')}`);
+    }
+    const set = parseBadgeSet(url.searchParams.get('badges'));
+    if ('message' in set) return error(400, set.message);
+    const cropParam = url.searchParams.get('crop');
+    if (cropParam !== null && !['', '1', 'true', '0', 'false'].includes(cropParam)) {
+      return error(400, `Unknown crop value "${cropParam}". Use crop, crop=1 or crop=0`);
+    }
+    const crop = cropParam !== null && cropParam !== '0' && cropParam !== 'false';
+    return { kind: 'badge', name, size, badgeSet: set.set, crop };
+  }
 
   const match = ICON_PATH.exec(path);
   if (!match) return error(404, 'Not found');
@@ -122,11 +157,9 @@ export function parseRoute(url: URL): Route {
     add = parsed;
   }
 
-  let badgeSet = DEFAULT_BADGE_SET;
-  if (badgeParam !== null) {
-    if (badgeParam !== 'old' && badgeParam !== 'new') return error(400, `Unknown badge set "${badgeParam}"`);
-    badgeSet = badgeParam;
-  }
+  const parsedSet = parseBadgeSet(badgeParam);
+  if ('message' in parsedSet) return error(400, parsedSet.message);
+  const badgeSet = parsedSet.set;
 
   return { kind: 'icon', style, typeId, size, variant, families, badges, add, badgeSet };
 }
@@ -139,3 +172,6 @@ export function cacheKeyFor(req: IconRequest, origin: string): string {
   const overlays = [...req.families.slice().sort(), ...req.badges.slice().sort()].join(',');
   return `${path}?overlays=${overlays}&add=${req.add.join(',')}&badges=${req.badgeSet}`;
 }
+
+export const badgeCacheKey = (req: BadgeRequest, origin: string): string =>
+  `${origin}/badges/${req.name}_${req.size}.png?badges=${req.badgeSet}${req.crop ? '&crop=1' : ''}`;
