@@ -75,8 +75,8 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
                 在 GitHub Actions 中运行
 ```
 
-- `.github/workflows/sync.yml` 在每天停机维护之后运行（UTC 11:30，13:00 和 16:00 各重试一次，
-  以防新版本还没发布）。它检查 CCP 的客户端版本号，版本变了就生成四种风格，并只上传存储里
+- `.github/workflows/sync.yml` 在每天停机维护之后运行（UTC 11:10 至 13:00 每 10 分钟一次，
+  当天新版本入库后就停止）。它检查 CCP 的客户端版本号，版本变了就生成四种风格，并只上传存储里
   还没有的文件。也可以手动运行，勾选 `force` 即使版本号没变也会重新生成。
 - 生成器是 [TurtleTools 的 `eveicongenerator`](https://github.com/SentientTurtle/EVE-TurtleTools)，
   固定在某个提交并复制到 `vendor/turtletools/`（见 `vendor/turtletools/VENDOR.md`）。
