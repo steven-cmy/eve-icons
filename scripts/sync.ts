@@ -132,9 +132,13 @@ export async function sync(options: { bundles: string; work: string; store: Stor
   console.log(`wrote ${shardWrites} index shards`);
 
   // 4. Build marker last.
+  const previousBytes = await store.get(BUILD_KEY);
+  const previous = previousBytes ? (JSON.parse(new TextDecoder().decode(previousBytes)) as BuildInfo) : null;
+  const now = new Date().toISOString();
   const info: BuildInfo = {
     build,
-    generatedAt: new Date().toISOString(),
+    generatedAt: now,
+    newBuildAt: previous?.build === build ? (previous.newBuildAt ?? previous.generatedAt) : now,
     types: Object.fromEntries([...indexes].map(([style, index]) => [style, index.typeCount])),
   };
   await store.put(BUILD_KEY, JSON.stringify(info), { contentType: 'application/json', cacheControl: 'no-cache' });
