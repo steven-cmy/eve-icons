@@ -205,11 +205,11 @@ meta/build.json                  { build, generatedAt, types: { 风格: 数量 }
 | 工作流 | 触发 | 作用 |
 |---|---|---|
 | `ci.yml` | push、pull request | 类型检查和测试（不需要网络和凭据）。 |
-| `sync.yml` | UTC 11:10 至 13:00 每 10 分钟一次；手动（`force`） | `check` 任务：读取 CCP 客户端版本（`eveclient_TQ.json`），与 `meta/build.json` 比较。有变化（或 `force`）则进入 `generate` 任务：编译生成器，依次生成 `new`、`old`（`--old_overlays`）、`bonus`（`--module_overlays --clone_overlays`）、`clean`（`--external_overlays`，并导出蓝图资源），再运行 `scripts/sync.ts`。完整一次约 25 分钟；CCP 下载的数据会在两次运行之间缓存。 |
+| `sync.yml` | 每天 UTC 11:30、13:00、16:00；手动（`force`） | `check` 任务：读取 CCP 客户端版本（`eveclient_TQ.json`），与 `meta/build.json` 比较。有变化（或 `force`）则进入 `generate` 任务：编译生成器，依次生成 `new`、`old`（`--old_overlays`）、`bonus`（`--module_overlays --clone_overlays`）、`clean`（`--external_overlays`，并导出蓝图资源），再运行 `scripts/sync.ts`。完整一次约 25 分钟；CCP 下载的数据会在两次运行之间缓存。 |
 | `deploy.yml` | push 到 `main` 且改动了 `src/**`、`wrangler.toml`、`package*.json`；手动 | 类型检查、测试、`wrangler deploy`。 |
 | `upstream-check.yml` | 每周一 UTC 06:17；手动 | 把 `vendor/turtletools/VENDOR.md` 里固定的上游提交与上游最新提交比较。vendor 的三个目录有改动时，建一个带 `upstream-update` 标签的 Issue；如果该 Issue 还开着就原地改正文；固定提交追上后自动关闭。不会修改 vendor 文件。 |
 
-轮询窗口从停机维护（UTC 11:00）后 10 分钟开始。每次运行先读 `meta/build.json`：若其中 `newBuildAt` 是今天（UTC），说明今天的新版本已入库，直接结束，不再访问 CCP；否则读取 CCP 的版本号，不同就生成。因此一天以第一次成功同步新版本为终点。无法可靠证明 CCP 当天之后不会再发布新版本，所以没有新版本的日子就在 13:00 窗口结束时收尾，下一次检查是明天 11:10。生成失败时旧版本仍是已存状态，下一次轮询会重试。GitHub 的定时任务可能延迟或被跳过，所以每天安排 12 次。`newBuildAt` 只在版本号变化时更新，手动 `force` 不会提前结束当天的轮询。对 CCP 的请求使用 `eve-icons/<版本> (<联系方式>; +https://github.com/<owner>/eve-icons)` 形式的 User-Agent，符合 [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)。版本号取自 `package.json`。
+11:30 UTC 的那次紧接每日停机维护之后，后面两次用来兜住新版本还没发布的情况。对 CCP 的请求使用 `eve-icons/<版本> (<联系方式>; +https://github.com/<owner>/eve-icons)` 形式的 User-Agent，符合 [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)。版本号取自 `package.json`。
 
 更新 vendor 的生成器：见 `vendor/turtletools/VENDOR.md`，之后用 `force` 手动跑一次 `sync`。
 

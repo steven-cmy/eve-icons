@@ -78,8 +78,8 @@ CCP servers ──► icon generator (vendor/) ──► scripts/sync.ts ──�
                  runs in GitHub Actions
 ```
 
-- `.github/workflows/sync.yml` runs after the daily downtime (every 10 minutes from 11:10 to 13:00 UTC, stopping
-  for the day once the new build is stored). It checks CCP's client build and, when it changed,
+- `.github/workflows/sync.yml` runs after the daily downtime (11:30 UTC, with retries at 13:00 and 16:00
+  in case the new build is not published yet). It checks CCP's client build and, when it changed,
   generates the four styles and uploads only the files the bucket does not have yet. You can also run
   it by hand, with `force` to regenerate although the build number did not change.
 - The generator is [TurtleTools' `eveicongenerator`](https://github.com/SentientTurtle/EVE-TurtleTools),

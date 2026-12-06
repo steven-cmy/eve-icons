@@ -1,16 +1,15 @@
 name: sync
 
-# Polls every 10 minutes from 11:10 to 13:00 UTC (the daily downtime starts at 11:00). Each run
-# checks CCP's client build and, when it changed (or when run by hand with "force"), builds the
-# icon generator, generates the four styles from CCP's own servers and syncs them to the R2 bucket.
-# Once today's new build is stored, the remaining runs of the day stop at once without asking CCP.
-# A failed generation leaves the old build stored, so the next poll tries again. If the window
-# ends with no new build, the next check is tomorrow at 11:10.
+# Runs after the daily downtime (11:00 UTC). It checks CCP's client build and, when it changed
+# (or when run by hand with "force"), builds the icon generator, generates the four styles from
+# CCP's own servers and syncs them to the R2 bucket. The later runs are retries for the case that the
+# new build or its resources were not published yet; they stop right after the check when the
+# build is already synced.
 on:
   schedule:
-    - cron: '10,20,30,40,50 11 * * *'
-    - cron: '0,10,20,30,40,50 12 * * *'
+    - cron: '30 11 * * *'
     - cron: '0 13 * * *'
+    - cron: '0 16 * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -66,7 +65,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: node scripts/check-build.ts --target r2 --once-per-day ${{ inputs.force && '--force' || '' }}
+        run: node scripts/check-build.ts --target r2 ${{ inputs.force && '--force' || '' }}
 
   generate:
     needs: check
