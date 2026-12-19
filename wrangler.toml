@@ -7,6 +7,11 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "icons.itworks.cc", custom_domain = true }]
 
+[vars]
+# Largest size served: 32, 64, 128, 256, 512 or 1024. 256 fits the free Workers plan (10 ms CPU).
+# 512 and 1024 need the paid plan; see docs/SPEC.md.
+MAX_SIZE = "256"
+
 # The bucket that `scripts/sync.ts` fills.
 [[r2_buckets]]
 binding = "BUCKET"

@@ -37,7 +37,7 @@
 |---|---|---|
 | `style` | `old`、`new`、`bonus`、`clean` | 省略该段时为 `old` |
 | `typeID` | 正整数，最多 9 位 | 必填 |
-| `size` | `32`、`64`、`128`、`256` | 必填 |
+| `size` | `32`、`64`、`128`、`256`，`MAX_SIZE` 允许时还有 `512`、`1024` | 必填 |
 | `variant` | `bpo`、`bpc` | 物品本身 |
 
 示例：`/34_64.png`、`/new/34_64.png`、`/clean/34_128.png`、`/648_64_bpc.png`。
@@ -55,7 +55,9 @@
 
 ### 2.2 尺寸
 
-源图是 64 px。`64` 返回存好的原图。其他尺寸由重采样得到，所以 `128` 和 `256` 是放大，不会更清晰。
+源图是 64 px。`64` 返回存好的原图。其他尺寸由重采样得到，所以 `128` 及以上是放大，不会更清晰。
+
+代码支持 CCP 图片服务的全部尺寸：`32`、`64`、`128`、`256`、`512`、`1024`。Worker 变量 `MAX_SIZE`（`wrangler.toml` 的 `[vars]`）决定最大提供到哪个尺寸，超过返回 `400`。取值必须是这六个之一，其他值或不设置都按 `256` 处理。图标和角标用同一个上限，`/openapi.json` 列出当前部署实际提供的尺寸。CPU 开销见第 11 节。
 
 ### 2.3 变体 `_bpo` 和 `_bpc`
 
@@ -92,7 +94,7 @@
 {base}/badges/{badge}_{size}[?badges=old|new][&crop]
 ```
 
-只返回一个角标的透明 PNG（`{base}/badges/meta-t2_64.png`、`{base}/badges/clone-omega_128.png?badges=new`）。画布与图标同样是正方形，角标位于它在图标上的位置（`meta` 左上、`clone` 右上、`module` 右下），因此可以不加任何偏移，直接叠在同尺寸的图标上。尺寸为 `32`、`64`、`128`、`256`；角标原图是 64 px 画布上的 16×16，其他尺寸为重采样结果。名字见 `/badges.json`；名字不存在返回 `404`，尺寸、角标集或 `crop` 取值不支持返回 `400`。
+只返回一个角标的透明 PNG（`{base}/badges/meta-t2_64.png`、`{base}/badges/clone-omega_128.png?badges=new`）。画布与图标同样是正方形，角标位于它在图标上的位置（`meta` 左上、`clone` 右上、`module` 右下），因此可以不加任何偏移，直接叠在同尺寸的图标上。尺寸同 2.2 节；角标原图是 64 px 画布上的 16×16，其他尺寸为重采样结果。名字见 `/badges.json`；名字不存在返回 `404`，尺寸、角标集或 `crop` 取值不支持返回 `400`。
 
 加上 `crop`（或 `crop=1`）只返回角标本身，不带空白画布：`64` 时是 16×16，`32` 时 8×8，`128` 时 32×32，`256` 时 64×64，即与它在对应尺寸图标上的大小一致。
 
@@ -142,12 +144,12 @@
 
 ## 6. 前端接入
 
-用类型 ID 和需要的尺寸拼 URL，选 `32`、`64`、`128`、`256` 中最接近的；请求大于 64 不会增加细节。
+用类型 ID 和需要的尺寸拼 URL，选部署实际提供的最接近的尺寸（默认 `32` 到 `256`，见 `MAX_SIZE`）；请求大于 64 不会增加细节。
 
 ```ts
 const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://icons.itworks.cc';
 
-export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 = 64, opts: { style?: string; bpc?: boolean } = {}) {
+export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 = 64, opts: { style?: string; bpc?: boolean } = {}) {
   const style = opts.style && opts.style !== 'old' ? `${opts.style}/` : '';
   return `${BASE}/${style}${typeId}_${size}${opts.bpc ? '_bpc' : ''}.png`;
 }
@@ -231,7 +233,7 @@ meta/build.json                  { build, generatedAt, types: { 风格: 数量 }
 
 ## 11. 限制与已知问题
 
-- **源图尺寸：** 64 px。128 和 256 是放大。CCP 图片服务提供 32、64、128、256、512、1024（PNG）；本服务有意停在 256。缩放耗时（在 Node 里实测）512 约 18 ms、1024 约 83 ms，远超 Workers 免费版的 10 ms CPU，更大的尺寸需要付费版（CPU 30 秒）。要加的话，改 `src/layout.ts` 里的 `SIZES`，并同步本文件和 README。
+- **源图尺寸：** 64 px。128 和 256 是放大。CCP 图片服务提供 32、64、128、256、512、1024（PNG）；代码全部支持，但 `MAX_SIZE` 默认是 256。缩放耗时（在 Node 里实测）512 约 18 ms、1024 约 83 ms，远超 Workers 免费版的 10 ms CPU，所以这两档需要付费版（CPU 30 秒）：在 `wrangler.toml` 里设 `MAX_SIZE = "512"` 或 `"1024"` 后部署。尚未在真实的付费部署上实测。
 - **CPU：** Workers 免费版每个请求 CPU 上限 10 ms。在 Node 里实测：64 px 绘制约 0.2 ms，128 px 约 1.6 ms，256 px 约 5.6 ms。部署后已人工检查过 128、256、`_bpc` 和 `add` 请求，都正常；真实 CPU 时间可在 Cloudflare 后台（Workers，`eve-icons`，Metrics）查看。如果请求出现 1102 错误，需要升级套餐或把常用尺寸预生成。
 - **请求额度：** Worker 绑定在自定义域名上，每个请求都会执行，包括命中缓存的。免费版每天 100,000 个请求。Cache API 只节省计算，不减少请求数。
 - **蓝图外观偏淡：** 带 3D render 的物品图标铺满方块，现场绘制的蓝图底纹在它们身上不明显。

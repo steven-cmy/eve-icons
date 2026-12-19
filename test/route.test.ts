@@ -20,6 +20,17 @@ describe('parseRoute', () => {
     expect(parse('/648_100.png')).toMatchObject({ kind: 'error', status: 400 });
   });
 
+  it('serves every size up to MAX_SIZE and nothing above it', () => {
+    const at = (path: string, max?: string) => parseRoute(new URL(`https://icons.example${path}`), max);
+    expect(at('/648_512.png', '512')).toMatchObject({ kind: 'icon', size: 512 });
+    expect(at('/648_1024.png', '1024')).toMatchObject({ kind: 'icon', size: 1024 });
+    expect(at('/648_1024.png', '512')).toMatchObject({ kind: 'error', status: 400 });
+    expect(at('/badges/meta-t2_1024.png', '1024')).toMatchObject({ kind: 'badge', size: 1024 });
+    expect(at('/badges/meta-t2_512.png')).toMatchObject({ kind: 'error', status: 400 });
+    expect(at('/648_512.png', 'bogus')).toMatchObject({ kind: 'error', status: 400 });
+    expect(at('/648_256.png', '')).toMatchObject({ kind: 'icon', size: 256 });
+  });
+
   it('returns 404 for unknown paths, styles and type id 0', () => {
     expect(parse('/default/648_64.png')).toMatchObject({ kind: 'error', status: 404 });
     expect(parse('/648_64.jpg')).toMatchObject({ kind: 'error', status: 404 });

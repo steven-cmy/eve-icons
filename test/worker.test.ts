@@ -69,6 +69,19 @@ describe('presets', () => {
     expect([out.width, out.height]).toEqual([128, 128]);
   });
 
+  it('serves 512 and 1024 only when MAX_SIZE allows it', async () => {
+    const get = (path: string, MAX_SIZE?: string) =>
+      handle(new Request(`https://icons.example${path}`), { BUCKET: memoryStore(files()), MAX_SIZE }, ctx);
+    expect((await get('/648_512.png')).status).toBe(400);
+    expect((await get('/648_1024.png', '512')).status).toBe(400);
+    const big = await get('/old/648_1024.png', '1024');
+    expect(big.status).toBe(200);
+    const out = decode(new Uint8Array(await big.arrayBuffer()));
+    expect([out.width, out.height]).toEqual([1024, 1024]);
+    const badge = decode(new Uint8Array(await (await get('/badges/meta-t2_512.png', '1024')).arrayBuffer()));
+    expect(badge.width).toBe(512);
+  });
+
   it('returns 404 for unknown types and styles without an index, and never redirects', async () => {
     for (const path of ['/old/12345_64.png', '/bonus/648_64.png']) {
       const response = await run(path);
