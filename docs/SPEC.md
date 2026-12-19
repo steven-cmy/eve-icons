@@ -29,7 +29,7 @@ who **maintain** it.
 
 # Part A: using the service
 
-Base URL of the reference deployment: `https://icons.itworks.cc`; your own is the `workers.dev` address or the domain you set in `ICON_DOMAIN` (section 10). In this document it is written `{base}`.
+Base URL of the reference deployment: `https://eve-icons.itworks.cc`; your own is the `workers.dev` address or the domain you set in `ICON_DOMAIN` (section 10). In this document it is written `{base}`.
 All endpoints accept `GET` and `HEAD`; other methods return `405` with `Allow: GET, HEAD`.
 
 ## 2. Icon URLs
@@ -179,7 +179,7 @@ Build the URL from the type ID and the size you need. Use the nearest size the d
 by default; see `MAX_SIZE`); asking for more than 64 does not add detail.
 
 ```ts
-const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://icons.itworks.cc';
+const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://eve-icons.itworks.cc';
 
 export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 = 64, opts: { style?: string; bpc?: boolean } = {}) {
   const style = opts.style && opts.style !== 'old' ? `${opts.style}/` : '';
@@ -187,12 +187,12 @@ export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 =
 }
 ```
 
-EVE-Multitool: set `VITE_ICON_SERVICE_BASE=https://icons.itworks.cc` (no trailing slash). The hook that builds
+EVE-Multitool: set `VITE_ICON_SERVICE_BASE=https://eve-icons.itworks.cc` (no trailing slash). The hook that builds
 URLs is `src/api/eis/eis.ts`; it uses `{base}/{typeID}_{size}.png` and the `_bpc` suffix. If the page sets a
 Content Security Policy, add the host to `img-src`:
 
 ```
-img-src 'self' data: https://icons.itworks.cc
+img-src 'self' data: https://eve-icons.itworks.cc
 ```
 
 If you read `/build.json` or `/types/…` from the browser, also add the host to `connect-src`. CORS is open.

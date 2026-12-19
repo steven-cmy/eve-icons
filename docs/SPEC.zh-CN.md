@@ -25,7 +25,7 @@
 
 # A 部分：使用服务
 
-参考部署的地址：`https://icons.itworks.cc`；自己部署则是 `workers.dev` 地址或 `ICON_DOMAIN` 里设置的域名。下文写作 `{base}`。所有接口支持 `GET` 和 `HEAD`；其他方法返回 `405`，并带 `Allow: GET, HEAD`。
+参考部署的地址：`https://eve-icons.itworks.cc`；自己部署则是 `workers.dev` 地址或 `ICON_DOMAIN` 里设置的域名。下文写作 `{base}`。所有接口支持 `GET` 和 `HEAD`；其他方法返回 `405`，并带 `Allow: GET, HEAD`。
 
 ## 2. 图标 URL
 
@@ -147,7 +147,7 @@
 用类型 ID 和需要的尺寸拼 URL，选部署实际提供的最接近的尺寸（默认 `32` 到 `256`，见 `MAX_SIZE`）；请求大于 64 不会增加细节。
 
 ```ts
-const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://icons.itworks.cc';
+const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://eve-icons.itworks.cc';
 
 export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 = 64, opts: { style?: string; bpc?: boolean } = {}) {
   const style = opts.style && opts.style !== 'old' ? `${opts.style}/` : '';
@@ -155,10 +155,10 @@ export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 =
 }
 ```
 
-EVE-Multitool：设置 `VITE_ICON_SERVICE_BASE=https://icons.itworks.cc`（末尾不加斜杠）。拼 URL 的钩子在 `src/api/eis/eis.ts`，格式是 `{base}/{typeID}_{size}.png`，蓝图副本加 `_bpc` 后缀。如果页面设了内容安全策略（CSP），要把域名加进 `img-src`：
+EVE-Multitool：设置 `VITE_ICON_SERVICE_BASE=https://eve-icons.itworks.cc`（末尾不加斜杠）。拼 URL 的钩子在 `src/api/eis/eis.ts`，格式是 `{base}/{typeID}_{size}.png`，蓝图副本加 `_bpc` 后缀。如果页面设了内容安全策略（CSP），要把域名加进 `img-src`：
 
 ```
-img-src 'self' data: https://icons.itworks.cc
+img-src 'self' data: https://eve-icons.itworks.cc
 ```
 
 如果在浏览器里读 `/build.json` 或 `/types/…`，还要加进 `connect-src`。跨域是开放的。请遵守服务的缓存头，不要启动时把所有类型都请求一遍，只请求屏幕上要显示的。
