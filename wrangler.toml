@@ -2,10 +2,11 @@ name = "eve-icons"
 main = "src/worker.ts"
 compatibility_date = "2026-11-01"
 
-# Only the custom domain serves the icons.
-workers_dev = false
+# The Worker answers on its workers.dev address. The deploy workflow turns that off and adds a custom
+# domain instead when the repository variable ICON_DOMAIN is set (or deploy with
+# `npx wrangler deploy --domain icons.example.com`). No domain is written here, so a clone deploys as is.
+workers_dev = true
 preview_urls = false
-routes = [{ pattern = "icons.itworks.cc", custom_domain = true }]
 
 [vars]
 # Largest size served: 32, 64, 128, 256, 512 or 1024. 256 fits the free Workers plan (10 ms CPU).

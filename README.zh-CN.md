@@ -106,8 +106,9 @@ npm run dev     # 本地运行 Worker，需要 R2 绑定，见 wrangler.toml
 
 Worker 由 `.github/workflows/deploy.yml` 部署：`main` 上的 `src/` 或 `wrangler.toml` 一有变化就会触发。
 它需要 Secrets `CLOUDFLARE_API_TOKEN`（对 Workers 脚本、路由和该域名的 DNS 有编辑权限）和
-`CLOUDFLARE_ACCOUNT_ID`。存储桶和域名在 `wrangler.toml` 里设置，域名必须托管在 Cloudflare。
-也可以手动执行 `npx wrangler deploy`。
+`CLOUDFLARE_ACCOUNT_ID`。
+
+**域名。** 代码里不写死域名，克隆后可以直接部署。不做其他设置时，Worker 在它的 `workers.dev` 地址上提供服务（`https://eve-icons.<你的子域>.workers.dev`）。要用自己的域名，就加仓库**变量**（Variables，不是 Secrets）`ICON_DOMAIN`（Settings，Secrets and variables，Actions，Variables），例如 `icons.example.com`。该主机名必须在你 Cloudflare 账号下的某个区域里，并且不能已有 DNS 记录：记录由 Cloudflare 自动创建，已有记录时部署会报 “already has externally managed DNS records”，这时先删掉旧记录，再重新运行工作流。手动部署：`npx wrangler deploy --domain icons.example.com`。存储桶名不同的话，改 `wrangler.toml` 里的 `bucket_name`。
 
 不想用 R2 时可以同步到本地目录：
 `npm run sync -- --bundles <含 old.zip new.zip bonus.zip clean.zip 的目录> --target dir:./store --build 1`

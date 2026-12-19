@@ -118,7 +118,16 @@ then add these **secrets** to the repository:
 The Worker is deployed by `.github/workflows/deploy.yml` whenever `src/` or `wrangler.toml` changes on
 `main`. It needs the secrets `CLOUDFLARE_API_TOKEN` (edit rights for Workers scripts and routes and for DNS
 on the zone) and `CLOUDFLARE_ACCOUNT_ID`. Set the bucket and the domain in `wrangler.toml`; the domain must be
-on Cloudflare. Or deploy by hand with `npx wrangler deploy`.
+on Cloudflare.
+
+**Domain.** No domain is written in the code, so you can clone the repository and deploy it as is. Without
+further setup the Worker is served on its `workers.dev` address (`https://eve-icons.<your subdomain>.workers.dev`).
+To serve it on your own domain, add the repository **variable** `ICON_DOMAIN` (Settings, Secrets and variables,
+Actions, Variables), for example `icons.example.com`. The hostname must be in a zone on your Cloudflare account
+and must not already have a DNS record: Cloudflare creates it, and the deploy fails with "already has externally
+managed DNS records" if one exists. In that case delete the old record and run the workflow again. By hand:
+`npx wrangler deploy --domain icons.example.com`. Change `bucket_name` in `wrangler.toml` if your bucket has
+another name.
 
 To try the sync without R2, point it at a directory:
 `npm run sync -- --bundles <dir with old.zip new.zip bonus.zip clean.zip> --target dir:./store --build 1`

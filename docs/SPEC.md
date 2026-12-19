@@ -29,7 +29,7 @@ who **maintain** it.
 
 # Part A: using the service
 
-Base URL (production): `https://icons.itworks.cc`. In this document it is written `{base}`.
+Base URL of the reference deployment: `https://icons.itworks.cc`; your own is the `workers.dev` address or the domain you set in `ICON_DOMAIN` (section 10). In this document it is written `{base}`.
 All endpoints accept `GET` and `HEAD`; other methods return `405` with `Allow: GET, HEAD`.
 
 ## 2. Icon URLs
@@ -219,7 +219,7 @@ CCP servers ──► icon generator (vendor/) ──► scripts/sync.ts ──�
 | `scripts/` | `check-build.ts`, `sync.ts`, `index-builder.ts`, `store.ts`, `user-agent.ts`, `redact-logs.py`, `check-upstream.sh`. |
 | `vendor/turtletools/` | Unmodified copy of the upstream generator at a pinned commit (`VENDOR.md`). |
 | `assets/utility-list.txt` | CCP resources exported with the `clean` run (blueprint background and overlay). |
-| `wrangler.toml` | Worker name `eve-icons`, route `icons.itworks.cc`, R2 binding `BUCKET` to bucket `eve-icons`. |
+| `wrangler.toml` | Worker name `eve-icons`, no route (the domain comes from the `ICON_DOMAIN` variable, see README), R2 binding `BUCKET` to bucket `eve-icons`. |
 
 Drawing arithmetic (`over`, `addWeighted` in `compose.ts`) reproduces the Rust `image` and `image-blend` crates
 (single precision, truncation); blueprint looks were identical to a reference built from the vendored crates in 300 of 300 samples.
@@ -270,6 +270,7 @@ Repository **secrets** (no repository variables are needed):
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | `sync.yml` | S3-compatible access to the bucket. |
 | `CONTACT_EMAIL` | `sync.yml` | Contact address placed in the User-Agent. The repository is public: never write it in code, docs, tests or commits. The workflow masks it and `scripts/redact-logs.py` removes it from the kept log files. |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy.yml` | Deploy the Worker (edit rights for Workers scripts and routes, and DNS on the zone). |
+| variable `ICON_DOMAIN` (optional) | `deploy.yml` | Hostname to serve the Worker on. Unset means the `workers.dev` address. The hostname must have no DNS record yet. |
 
 Each secret is given only to the steps that need it. Because `R2_BUCKET` equals the repository name, GitHub may show
 the repository name as `***` in logs; this is harmless.

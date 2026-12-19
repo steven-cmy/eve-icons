@@ -25,7 +25,7 @@
 
 # A 部分：使用服务
 
-线上地址：`https://icons.itworks.cc`，下文写作 `{base}`。所有接口支持 `GET` 和 `HEAD`；其他方法返回 `405`，并带 `Allow: GET, HEAD`。
+参考部署的地址：`https://icons.itworks.cc`；自己部署则是 `workers.dev` 地址或 `ICON_DOMAIN` 里设置的域名。下文写作 `{base}`。所有接口支持 `GET` 和 `HEAD`；其他方法返回 `405`，并带 `Allow: GET, HEAD`。
 
 ## 2. 图标 URL
 
@@ -184,7 +184,7 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
 | `scripts/` | `check-build.ts`、`sync.ts`、`index-builder.ts`、`store.ts`、`user-agent.ts`、`redact-logs.py`、`check-upstream.sh`。 |
 | `vendor/turtletools/` | 上游生成器在固定提交下的原样副本（见 `VENDOR.md`）。 |
 | `assets/utility-list.txt` | 随 `clean` 一起导出的 CCP 资源（蓝图底纹和覆盖层）。 |
-| `wrangler.toml` | Worker 名 `eve-icons`，路由 `icons.itworks.cc`，R2 绑定 `BUCKET` 对应存储桶 `eve-icons`。 |
+| `wrangler.toml` | Worker 名 `eve-icons`，不写路由（域名来自变量 `ICON_DOMAIN`，见 README），R2 绑定 `BUCKET` 对应存储桶 `eve-icons`。 |
 
 绘制算术（`compose.ts` 里的 `over`、`addWeighted`）复刻了 Rust 的 `image` 和 `image-blend`（单精度、截断）；蓝图外观与用仓库内置 crate 构建的参照程序相比，300 个样本全部一致。请保持这一点。
 
@@ -226,6 +226,7 @@ meta/build.json                  { build, generatedAt, types: { 风格: 数量 }
 | `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET` | `sync.yml` | 通过 S3 兼容接口访问存储桶。 |
 | `CONTACT_EMAIL` | `sync.yml` | 放进 User-Agent 的联系邮箱。仓库是公开的：不要把它写进代码、文档、测试或提交。工作流会遮盖它，`scripts/redact-logs.py` 会把它从保留的日志文件里去掉。 |
 | `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` | `deploy.yml` | 部署 Worker（需要 Workers 脚本和路由的编辑权限，以及该域名区域的 DNS 权限）。 |
+| 变量 `ICON_DOMAIN`（可选） | `deploy.yml` | 提供服务的主机名。不设则用 `workers.dev` 地址。该主机名不能已有 DNS 记录。 |
 
 每个 Secret 只传给需要它的步骤。因为 `R2_BUCKET` 的值和仓库名相同，GitHub 可能在日志里把仓库名显示成 `***`，这是无害的。
 
