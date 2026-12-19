@@ -25,7 +25,7 @@
 
 # A 部分：使用服务
 
-线上地址：`https://icons.itworks.cc`，下文写作 `{base}`。所有接口支持 `GET` 和 `HEAD`；其他方法返回 `405`，并带 `Allow: GET, HEAD`。
+基础地址：你部署的 `workers.dev` 地址，或 `ICON_DOMAIN` 里设置的域名。下文写作 `{base}`。所有接口支持 `GET` 和 `HEAD`；其他方法返回 `405`，并带 `Allow: GET, HEAD`。
 
 ## 2. 图标 URL
 
@@ -147,7 +147,7 @@
 用类型 ID 和需要的尺寸拼 URL，选部署实际提供的最接近的尺寸（默认 `32` 到 `256`，见 `MAX_SIZE`）；请求大于 64 不会增加细节。
 
 ```ts
-const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://icons.itworks.cc';
+const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://your-domain.example';
 
 export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 = 64, opts: { style?: string; bpc?: boolean } = {}) {
   const style = opts.style && opts.style !== 'old' ? `${opts.style}/` : '';
@@ -155,10 +155,10 @@ export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 =
 }
 ```
 
-EVE-Multitool：设置 `VITE_ICON_SERVICE_BASE=https://icons.itworks.cc`（末尾不加斜杠）。拼 URL 的钩子在 `src/api/eis/eis.ts`，格式是 `{base}/{typeID}_{size}.png`，蓝图副本加 `_bpc` 后缀。如果页面设了内容安全策略（CSP），要把域名加进 `img-src`：
+EVE-Multitool：设置 `VITE_ICON_SERVICE_BASE=https://your-domain.example`（末尾不加斜杠）。拼 URL 的钩子在 `src/api/eis/eis.ts`，格式是 `{base}/{typeID}_{size}.png`，蓝图副本加 `_bpc` 后缀。如果页面设了内容安全策略（CSP），要把域名加进 `img-src`：
 
 ```
-img-src 'self' data: https://icons.itworks.cc
+img-src 'self' data: https://your-domain.example
 ```
 
 如果在浏览器里读 `/build.json` 或 `/types/…`，还要加进 `connect-src`。跨域是开放的。请遵守服务的缓存头，不要启动时把所有类型都请求一遍，只请求屏幕上要显示的。
@@ -184,7 +184,7 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
 | `scripts/` | `check-build.ts`、`sync.ts`、`index-builder.ts`、`store.ts`、`user-agent.ts`、`redact-logs.py`、`check-upstream.sh`。 |
 | `vendor/turtletools/` | 上游生成器在固定提交下的原样副本（见 `VENDOR.md`）。 |
 | `assets/utility-list.txt` | 随 `clean` 一起导出的 CCP 资源（蓝图底纹和覆盖层）。 |
-| `wrangler.toml` | Worker 名 `eve-icons`，路由 `icons.itworks.cc`，R2 绑定 `BUCKET` 对应存储桶 `eve-icons`。 |
+| `wrangler.toml` | Worker 名 `eve-icons`，不写路由（域名来自变量 `ICON_DOMAIN`，见 README），R2 绑定 `BUCKET` 对应存储桶 `eve-icons`。 |
 
 绘制算术（`compose.ts` 里的 `over`、`addWeighted`）复刻了 Rust 的 `image` 和 `image-blend`（单精度、截断）；蓝图外观与用仓库内置 crate 构建的参照程序相比，300 个样本全部一致。请保持这一点。
 
@@ -226,6 +226,7 @@ meta/build.json                  { build, generatedAt, types: { 风格: 数量 }
 | `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET` | `sync.yml` | 通过 S3 兼容接口访问存储桶。 |
 | `CONTACT_EMAIL` | `sync.yml` | 放进 User-Agent 的联系邮箱。仓库是公开的：不要把它写进代码、文档、测试或提交。工作流会遮盖它，`scripts/redact-logs.py` 会把它从保留的日志文件里去掉。 |
 | `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` | `deploy.yml` | 部署 Worker（需要 Workers 脚本和路由的编辑权限，以及该域名区域的 DNS 权限）。 |
+| 变量 `ICON_DOMAIN`（可选） | `deploy.yml` | 提供服务的主机名。不设则用 `workers.dev` 地址。该主机名不能已有 DNS 记录。 |
 
 每个 Secret 只传给需要它的步骤。因为 `R2_BUCKET` 的值和仓库名相同，GitHub 可能在日志里把仓库名显示成 `***`，这是无害的。
 
