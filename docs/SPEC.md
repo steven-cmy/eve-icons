@@ -42,7 +42,7 @@ All endpoints accept `GET` and `HEAD`; other methods return `405` with `Allow: G
 |---|---|---|
 | `style` | `old`, `new`, `bonus`, `clean` | `old` (when the segment is left out) |
 | `typeID` | positive integer, up to 9 digits | required |
-| `size` | `32`, `64`, `128`, `256` | required |
+| `size` | `32`, `64`, `128`, `256`, and `512`, `1024` if `MAX_SIZE` allows | required |
 | `variant` | `bpo`, `bpc` | the type as it is |
 
 Examples: `/34_64.png`, `/new/34_64.png`, `/clean/34_128.png`, `/648_64_bpc.png`.
@@ -61,8 +61,13 @@ and returned as stored. Everything else is drawn by the Worker.
 
 ### 2.2 Sizes
 
-Source icons are 64 px. Size `64` is the stored image. Other sizes are resampled, so `128` and `256`
+Source icons are 64 px. Size `64` is the stored image. Other sizes are resampled, so `128` and above
 are enlarged, not sharper.
+
+The code supports every size CCP's image server offers: `32`, `64`, `128`, `256`, `512`, `1024`. The Worker
+variable `MAX_SIZE` (in `wrangler.toml`, `[vars]`) sets the largest size it serves; larger sizes return `400`.
+It must be one of those six values; anything else, or unset, means `256`. The same limit applies to icons and
+badges, and `/openapi.json` lists the sizes of the running deployment. See section 11 for the CPU cost.
 
 ### 2.3 Variants: `_bpo` and `_bpc`
 
@@ -109,7 +114,7 @@ Examples:
 Returns one badge alone as a transparent PNG (`{base}/badges/meta-t2_64.png`, `{base}/badges/clone-omega_128.png?badges=new`).
 The canvas is the same square as an icon and the badge sits where it sits on an icon (`meta` top left,
 `clone` top right, `module` bottom right), so the image can be laid over an icon of the same size
-without any offset. Sizes are `32`, `64`, `128`, `256`; the badge artwork is 16×16 on a 64 px canvas, so
+without any offset. Sizes are those of section 2.2; the badge artwork is 16×16 on a 64 px canvas, so
 other sizes are a resampled copy. Names are those in `/badges.json`; an unknown name returns `404`, an
 unsupported size, badge set or `crop` value `400`.
 
@@ -170,13 +175,13 @@ Errors are plain text (`text/plain; charset=utf-8`), one line, with the status c
 
 ## 6. Integrating a frontend
 
-Build the URL from the type ID and the size you need. Use the nearest of `32`, `64`, `128`, `256`; asking for
-more than 64 does not add detail.
+Build the URL from the type ID and the size you need. Use the nearest size the deployment serves (`32` to `256`
+by default; see `MAX_SIZE`); asking for more than 64 does not add detail.
 
 ```ts
 const BASE = import.meta.env.VITE_ICON_SERVICE_BASE ?? 'https://icons.itworks.cc';
 
-export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 = 64, opts: { style?: string; bpc?: boolean } = {}) {
+export function iconUrl(typeId: number, size: 32 | 64 | 128 | 256 | 512 | 1024 = 64, opts: { style?: string; bpc?: boolean } = {}) {
   const style = opts.style && opts.style !== 'old' ? `${opts.style}/` : '';
   return `${BASE}/${style}${typeId}_${size}${opts.bpc ? '_bpc' : ''}.png`;
 }
@@ -273,7 +278,7 @@ the repository name as `***` in logs; this is harmless.
 
 ## 11. Limits and known issues
 
-- **Source size:** 64 px. 128 and 256 are enlarged. CCP's image server offers 32, 64, 128, 256, 512 and 1024 (PNG); this service stops at 256 on purpose. Resizing takes about 18 ms at 512 and 83 ms at 1024 (measured in Node), far above the 10 ms CPU of the free Workers plan, so larger sizes would need the paid plan (30 s CPU). Adding them means extending `SIZES` in `src/layout.ts` and updating this file and the READMEs.
+- **Source size:** 64 px. 128 and 256 are enlarged. CCP's image server offers 32, 64, 128, 256, 512 and 1024 (PNG); the code supports all of them, but the default `MAX_SIZE` is 256. Resizing takes about 18 ms at 512 and 83 ms at 1024 (measured in Node), far above the 10 ms CPU of the free Workers plan, so those need the paid plan (30 s CPU): set `MAX_SIZE = "512"` or `"1024"` in `wrangler.toml` and deploy. Not measured on a real paid deployment.
 - **CPU:** the free Workers plan allows 10 ms CPU per request. Measured in Node: drawing at 64 px about 0.2 ms,
   128 px about 1.6 ms, 256 px about 5.6 ms. Production requests for sizes 128 and 256, `_bpc`, and `add` were
   checked by hand after deployment and worked; the Cloudflare dashboard (Workers, `eve-icons`, Metrics) shows the real CPU time.

@@ -26,6 +26,8 @@ export interface ObjectStore {
 
 export interface Env {
   BUCKET: ObjectStore;
+  /** Largest size to serve: 32, 64, 128, 256, 512 or 1024. Unset means 256. */
+  MAX_SIZE?: string;
 }
 
 export interface CacheLike {
@@ -187,13 +189,13 @@ async function respond(request: Request, env: Env, ctx: Context, cache?: CacheLi
     return new Response('Method not allowed\n', { status: 405, headers: baseHeaders({ allow: 'GET, HEAD' }) });
   }
   const url = new URL(request.url);
-  const route = parseRoute(url);
+  const route = parseRoute(url, env.MAX_SIZE);
 
   switch (route.kind) {
     case 'error':
       return text(route.status, route.message);
     case 'info':
-      return new Response(JSON.stringify(buildOpenApi(url.origin)), {
+      return new Response(JSON.stringify(buildOpenApi(url.origin, env.MAX_SIZE)), {
         headers: baseHeaders({ 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }),
       });
     case 'build': {

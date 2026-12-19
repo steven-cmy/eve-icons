@@ -32,8 +32,14 @@ Full specification: [docs/SPEC.md](docs/SPEC.md)
 | `bonus` | `new` plus module-slot and Alpha/Omega badges |
 | `clean` | No badges |
 
-**Sizes** are `32`, `64`, `128` and `256`. The source icons are 64 px, so 32 is a reduction and
-128 and 256 are enlargements. Other sizes return `400`.
+**Sizes** are `32`, `64`, `128` and `256`, plus `512` and `1024` when the deployment allows them (the setting
+`MAX_SIZE`, see below). The source icons are 64 px, so 32 is a reduction and larger sizes are enlargements.
+Other sizes return `400`.
+
+**Largest size.** The code can produce every size CCP's image server offers (32 to 1024). `MAX_SIZE` in
+`wrangler.toml` (`[vars]`) sets the largest one served. It is `256` by default, which fits the free Workers
+plan (10 ms CPU per request). Raise it to `512` or `1024` only on a paid plan: resizing takes about 18 ms
+at 512 and 83 ms at 1024.
 
 **Blueprint looks.** For a blueprint, `_bpo` is the original (the same as the plain URL) and `_bpc`
 the copy. For any other item they draw the blueprint look around its icon: the blueprint background, the

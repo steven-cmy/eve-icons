@@ -9,8 +9,17 @@ export const DEFAULT_STYLE: Style = 'old';
 /** Style whose base icons are used for custom badge combinations. */
 export const BASE_STYLE: Style = 'clean';
 
-/** Pixel sizes the Worker will produce. Source icons are 64px; other sizes are resampled. */
-export const SIZES = [32, 64, 128, 256] as const;
+/** Every size the code can produce, the same set CCP's image server offers. Source icons are 64px; other sizes are resampled. */
+export const ALL_SIZES = [32, 64, 128, 256, 512, 1024] as const;
+/** Largest size served when `MAX_SIZE` is not set. Fits the free Workers plan's 10 ms CPU limit. */
+export const DEFAULT_MAX_SIZE = 256;
+
+/** The sizes served for a `MAX_SIZE` setting. Anything missing or not a size from `ALL_SIZES` means the default. */
+export function sizesFor(maxSize?: string | number | null): readonly number[] {
+  const max = maxSize === undefined || maxSize === null || maxSize === '' ? DEFAULT_MAX_SIZE : Number(maxSize);
+  const limit = (ALL_SIZES as readonly number[]).includes(max) ? max : DEFAULT_MAX_SIZE;
+  return ALL_SIZES.filter((size) => size <= limit);
+}
 export const NATIVE_SIZE = 64;
 
 export const BADGE_SETS = ['old', 'new'] as const;

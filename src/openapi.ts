@@ -5,7 +5,7 @@ import {
   BADGE_SETS,
   DEFAULT_STYLE,
   BASE_STYLE,
-  SIZES,
+  sizesFor,
   STYLES,
   VARIANTS,
 } from './layout.ts';
@@ -31,13 +31,13 @@ const json = (description: string, schema: object) => ({
 });
 
 const typeId = { name: 'typeId', in: 'path', required: true, schema: { type: 'integer', minimum: 1 }, description: 'EVE type ID' };
-const size = {
+const sizeParameter = (sizes: readonly number[]) => ({
   name: 'size',
   in: 'path',
   required: true,
-  schema: { type: 'integer', enum: [...SIZES] },
+  schema: { type: 'integer', enum: [...sizes] },
   description: 'Pixel size. Source icons are 64 px; other sizes are resampled.',
-};
+});
 const style = {
   name: 'style',
   in: 'path',
@@ -98,7 +98,9 @@ const iconOperation = (summary: string, parameters: object[], custom: boolean) =
 });
 
 /** Machine-readable description of the service, built from the constants the Worker itself uses. */
-export function buildOpenApi(origin: string): object {
+export function buildOpenApi(origin: string, maxSize?: string | number | null): object {
+  const sizes = sizesFor(maxSize);
+  const size = sizeParameter(sizes);
   return {
     openapi: '3.0.3',
     info: {
@@ -106,7 +108,7 @@ export function buildOpenApi(origin: string): object {
       version: '1',
       description:
         'EVE Online item icons by type ID. ' +
-        `Styles: ${STYLES.join(', ')} (default ${DEFAULT_STYLE}). Sizes: ${SIZES.join(', ')}. ` +
+        `Styles: ${STYLES.join(', ')} (default ${DEFAULT_STYLE}). Sizes: ${sizes.join(', ')}. ` +
         `Custom badge combinations (overlays, add) work on the ${BASE_STYLE} style only. ` +
         'Errors are one line of plain text with the HTTP status. ' +
         "Icons are CCP's assets used under the EVE Online Developer License Agreement: non-commercial use only. " +

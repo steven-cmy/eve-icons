@@ -3,7 +3,7 @@ import {
   BASE_STYLE,
   DEFAULT_BADGE_SET,
   DEFAULT_STYLE,
-  SIZES,
+  sizesFor,
   STYLES,
   BADGE_LIST,
   isBadgeName,
@@ -96,7 +96,8 @@ const parseBadgeSet = (value: string | null): { set: BadgeSet } | { message: str
   return { set: value };
 };
 
-export function parseRoute(url: URL): Route {
+export function parseRoute(url: URL, maxSize?: string | number | null): Route {
+  const sizes = sizesFor(maxSize);
   const path = url.pathname;
   if (path === '/' || path === '/openapi.json') return { kind: 'info' };
   if (path === '/build.json') return { kind: 'build' };
@@ -110,8 +111,8 @@ export function parseRoute(url: URL): Route {
     const name = badge[1];
     const size = Number(badge[2]);
     if (!isBadgeName(name)) return error(404, `Unknown badge "${name}". Available: ${BADGE_LIST}`);
-    if (!(SIZES as readonly number[]).includes(size)) {
-      return error(400, `Unsupported size ${size}. Supported sizes: ${SIZES.join(', ')}`);
+    if (!sizes.includes(size)) {
+      return error(400, `Unsupported size ${size}. Supported sizes: ${sizes.join(', ')}`);
     }
     const set = parseBadgeSet(url.searchParams.get('badges'));
     if ('message' in set) return error(400, set.message);
@@ -131,8 +132,8 @@ export function parseRoute(url: URL): Route {
   const size = Number(match[3]);
   const variant = (match[4] as Variant | undefined) ?? 'icon';
   if (typeId <= 0) return error(404, 'Not found');
-  if (!(SIZES as readonly number[]).includes(size)) {
-    return error(400, `Unsupported size ${size}. Supported sizes: ${SIZES.join(', ')}`);
+  if (!sizes.includes(size)) {
+    return error(400, `Unsupported size ${size}. Supported sizes: ${sizes.join(', ')}`);
   }
   if (!STYLES.includes(style)) return error(404, 'Not found');
 

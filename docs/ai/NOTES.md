@@ -80,7 +80,8 @@ reader never sees an index that points at missing files. It refuses to publish a
   run it once by hand with `force`.
 - Workers' free plan limits CPU to 10 ms per request. Measured in Node, drawing at 64 px takes about 0.2 ms,
   128 px about 1.6 ms and 256 px about 5.6 ms. `wrangler dev` does not enforce the limit, so measure after
-  deploying.
+  deploying. Sizes above 256 are in the code but gated by the `MAX_SIZE` variable (default 256, set in
+  `wrangler.toml`); `sizesFor` in `src/layout.ts` is the one place that resolves it.
 
 ## Git and CI
 
