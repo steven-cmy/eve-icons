@@ -85,9 +85,27 @@ CCP 服务器 ──► 图标生成器 (vendor/) ──► scripts/sync.ts ─�
   它直接读取 CCP 的资源服务器和静态数据。
 - Worker 从 R2 读取文件。预设风格原样返回；自定义角标和其他尺寸用 WebAssembly 图像库处理并缓存。
 
-## 使用
+## 部署自己的服务
 
-需要 Node.js 24（22.6 以上加 `--experimental-strip-types` 也可以）和 `unzip`。
+把仓库 fork 或克隆到你自己的 GitHub 账号，然后按顺序操作。需要一个 Cloudflare 账号；只有想用自己的域名时，才需要一个托管在 Cloudflare 的域名。
+
+1. **创建 R2 存储桶**，并创建对它有读写权限的 R2 API 令牌。桶名要和 `wrangler.toml` 里的 `bucket_name`（`eve-icons`）一致，改哪一边都行。
+2. **添加仓库 Secrets**（Settings，Secrets and variables，Actions，Secrets）：
+   - `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET`：存储桶和它的令牌。
+   - `CONTACT_EMAIL`：只填你的邮箱地址。同步工作流会用它拼出发给 CCP 服务器的 User-Agent，格式遵循
+     [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)：
+     `eve-icons/<版本号> (<邮箱>; +https://github.com/<owner>/eve-icons)`。版本号取自 `package.json`，
+     发布新版本时在那里修改即可。邮箱是 Secret：工作流会在日志里隐藏它，并在保留日志文件前把它删掉。
+     见 `scripts/user-agent.ts`。
+   - `CLOUDFLARE_API_TOKEN`（对 Workers 脚本有编辑权限；用域名时还需要该区域的路由和 DNS 编辑权限）和 `CLOUDFLARE_ACCOUNT_ID`：部署工作流使用。
+3. **先把存储桶填满。** 在 Actions 页手动运行 `sync` 工作流并勾选 `force`。第一次会生成四种风格的全部图标，需要一些时间。之后它每天在 CCP 停机维护后自动运行。fork 出来的仓库要先在它的 Actions 页启用工作流，GitHub 才会运行定时任务。
+4. **再部署 Worker。** 手动运行 `deploy` 工作流，或者往 `main` 推送对 `src/` 或 `wrangler.toml` 的修改。它会先检查类型和测试，再执行 `wrangler deploy`。手动部署：`npx wrangler deploy`。
+5. **可选：自己的域名。** 不设置时，Worker 用它的 `workers.dev` 地址（`https://eve-icons.<你的子域>.workers.dev`）。要用域名，就加仓库**变量**（Variables 页，不是 Secrets）`ICON_DOMAIN`，值是主机名，例如 `icons.example.com`，然后再运行一次 `deploy`。该主机名必须在你 Cloudflare 账号下的某个区域里，并且不能已有 DNS 记录：记录由 Cloudflare 自动创建，已有记录时部署会报 “already has externally managed DNS records”，这时先删掉旧记录，再重新运行 `deploy`。手动部署：`npx wrangler deploy --domain icons.example.com`。设了域名后，`workers.dev` 会被关闭。
+6. **可选：更大的尺寸。** `wrangler.toml` 里的 `MAX_SIZE` 是 `256`，适合 Workers 免费版。只有付费版才改成 `512` 或 `1024`（见上面的“最大尺寸”），然后重新部署。
+
+验证：打开 `https://<你的地址>/648_64.png`，以及 `https://<你的地址>/build.json` 查看已存的构建号。桶还是空的时，图标请求会返回 `404`。
+
+本地开发：
 
 ```sh
 npm ci
@@ -95,20 +113,7 @@ npm test
 npm run dev     # 本地运行 Worker，需要 R2 绑定，见 wrangler.toml
 ```
 
-要运行同步工作流，先创建 R2 存储桶和对它有读写权限的 API 令牌，再在仓库里添加这些 **Secrets**：
-
-- `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET`
-- `CONTACT_EMAIL`：只填你的邮箱地址。工作流会用它拼出发给 CCP 服务器的 User-Agent，格式遵循
-  [ESI 指南](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents)：
-  `eve-icons/<版本号> (<邮箱>; +https://github.com/<owner>/eve-icons)`。版本号取自 `package.json`，
-  发布新版本时在那里修改即可。邮箱是 Secret：工作流会在日志里隐藏它，并在保留日志文件前把它删掉。
-  见 `scripts/user-agent.ts`。
-
-Worker 由 `.github/workflows/deploy.yml` 部署：`main` 上的 `src/` 或 `wrangler.toml` 一有变化就会触发。
-它需要 Secrets `CLOUDFLARE_API_TOKEN`（对 Workers 脚本、路由和该域名的 DNS 有编辑权限）和
-`CLOUDFLARE_ACCOUNT_ID`。
-
-**域名。** 代码里不写死域名，克隆后可以直接部署。不做其他设置时，Worker 在它的 `workers.dev` 地址上提供服务（`https://eve-icons.<你的子域>.workers.dev`）。要用自己的域名，就加仓库**变量**（Variables，不是 Secrets）`ICON_DOMAIN`（Settings，Secrets and variables，Actions，Variables），例如 `icons.example.com`。该主机名必须在你 Cloudflare 账号下的某个区域里，并且不能已有 DNS 记录：记录由 Cloudflare 自动创建，已有记录时部署会报 “already has externally managed DNS records”，这时先删掉旧记录，再重新运行工作流。手动部署：`npx wrangler deploy --domain icons.example.com`。存储桶名不同的话，改 `wrangler.toml` 里的 `bucket_name`。
+需要 Node.js 24（22.6 以上加 `--experimental-strip-types` 也可以）和 `unzip`。
 
 不想用 R2 时可以同步到本地目录：
 `npm run sync -- --bundles <含 old.zip new.zip bonus.zip clean.zip 的目录> --target dir:./store --build 1`

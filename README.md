@@ -94,9 +94,42 @@ CCP servers ──► icon generator (vendor/) ──► scripts/sync.ts ──�
 - The Worker reads the files from R2. Presets are returned as stored. Custom badges and other
   sizes are drawn with a WebAssembly image library and cached.
 
-## Setup
+## Deploy your own
 
-Requirements: Node.js 24 (22.6 or newer works with `--experimental-strip-types`), `unzip`.
+Fork or clone the repository to your own GitHub account, then follow these steps in order. You need a
+Cloudflare account and, only if you want your own domain, a domain on Cloudflare.
+
+1. **Create an R2 bucket** in Cloudflare and an R2 API token with read and write rights on it. The bucket name
+   must match `bucket_name` in `wrangler.toml` (`eve-icons`); change one or the other.
+2. **Add repository secrets** (Settings, Secrets and variables, Actions, Secrets):
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`: the bucket and its token.
+   - `CONTACT_EMAIL`: your address, only the address. The sync workflow builds the User-Agent it sends to CCP's
+     servers from it, in the form the
+     [ESI guidelines](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents) ask for:
+     `eve-icons/<version> (<address>; +https://github.com/<owner>/eve-icons)`. The version is the one in
+     `package.json`, so change it there when you release. The address is a secret: the workflow hides it in
+     the logs and removes it from the kept log files. See `scripts/user-agent.ts`.
+   - `CLOUDFLARE_API_TOKEN` (edit rights for Workers scripts, and for Workers routes and DNS on the zone if you
+     use a domain) and `CLOUDFLARE_ACCOUNT_ID`: used by the deploy workflow.
+3. **Fill the bucket first.** In the Actions tab run the `sync` workflow by hand with `force`. The first run
+   generates all four styles and takes a while. Afterwards it runs by itself every day after CCP's downtime.
+   GitHub does not run scheduled workflows on a fork until you enable workflows in its Actions tab.
+4. **Deploy the Worker.** Run the `deploy` workflow by hand, or push a change to `src/` or `wrangler.toml` on
+   `main`. It checks types and tests, then runs `wrangler deploy`. By hand: `npx wrangler deploy`.
+5. **Optional: your own domain.** Without it the Worker is served on its `workers.dev` address,
+   `https://eve-icons.<your subdomain>.workers.dev`. To use a domain, add the repository **variable** (Variables
+   tab, not Secrets) `ICON_DOMAIN` with a hostname such as `icons.example.com`, then run `deploy` again. The
+   hostname must be in a zone on your Cloudflare account and must not already have a DNS record: Cloudflare
+   creates it, and the deploy fails with "already has externally managed DNS records" if one exists. Delete the
+   old record and run `deploy` again. By hand: `npx wrangler deploy --domain icons.example.com`. With a domain
+   set, `workers.dev` is turned off.
+6. **Optional: larger sizes.** `MAX_SIZE` in `wrangler.toml` is `256`, which fits the free Workers plan.
+   Set `512` or `1024` only on a paid plan (see "Largest size" above), then deploy again.
+
+Check it: open `https://<your address>/648_64.png`, and `https://<your address>/build.json` for the build that is
+stored. If the bucket is still empty the icon request returns `404`.
+
+For local work:
 
 ```sh
 npm ci
@@ -104,30 +137,7 @@ npm test
 npm run dev     # local Worker; needs an R2 bucket binding, see wrangler.toml
 ```
 
-To run the sync workflow, create an R2 bucket and an API token with read and write rights on it,
-then add these **secrets** to the repository:
-
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
-- `CONTACT_EMAIL`: your address, only the address. The workflow builds the User-Agent it sends to CCP's
-  servers from it, in the form the
-  [ESI guidelines](https://developers.eveonline.com/docs/services/esi/best-practices/#user-agents) ask for:
-  `eve-icons/<version> (<address>; +https://github.com/<owner>/eve-icons)`. The version is the one in
-  `package.json`, so change it there when you release. The address is a secret: the workflow hides it in
-  the logs and removes it from the kept log files. See `scripts/user-agent.ts`.
-
-The Worker is deployed by `.github/workflows/deploy.yml` whenever `src/` or `wrangler.toml` changes on
-`main`. It needs the secrets `CLOUDFLARE_API_TOKEN` (edit rights for Workers scripts and routes and for DNS
-on the zone) and `CLOUDFLARE_ACCOUNT_ID`. Set the bucket and the domain in `wrangler.toml`; the domain must be
-on Cloudflare.
-
-**Domain.** No domain is written in the code, so you can clone the repository and deploy it as is. Without
-further setup the Worker is served on its `workers.dev` address (`https://eve-icons.<your subdomain>.workers.dev`).
-To serve it on your own domain, add the repository **variable** `ICON_DOMAIN` (Settings, Secrets and variables,
-Actions, Variables), for example `icons.example.com`. The hostname must be in a zone on your Cloudflare account
-and must not already have a DNS record: Cloudflare creates it, and the deploy fails with "already has externally
-managed DNS records" if one exists. In that case delete the old record and run the workflow again. By hand:
-`npx wrangler deploy --domain icons.example.com`. Change `bucket_name` in `wrangler.toml` if your bucket has
-another name.
+Requirements: Node.js 24 (22.6 or newer works with `--experimental-strip-types`), `unzip`.
 
 To try the sync without R2, point it at a directory:
 `npm run sync -- --bundles <dir with old.zip new.zip bonus.zip clean.zip> --target dir:./store --build 1`
